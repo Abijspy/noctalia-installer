@@ -783,17 +783,18 @@ check_comp_availability() {
 
 # =====================================================================
 #  Noctalia theme
-#  Colors from Noctalia's built-in "Noctalia" palette.
+#  Colors from Noctalia's built-in "Noctalia" palette (the softer one
+#  from Noctalia 5.6).
 # =====================================================================
 #            role        hex     console slot
-THEME=(      surface    070722  0
-             error      fd4663  1
-             tertiary   9bfece  2
-             primary    fff59b  3
-             dim        7c80b4  4
-             secondary  a9aefe  5
-             outline    21215f  6
-             text       f3edf7  7 )
+THEME=(      surface    15162e  0
+             error      ed8296  1
+             tertiary   a0ddc0  2
+             primary    f7e9a8  3
+             dim        a5a7c6  4
+             secondary  b3b8ed  5
+             outline    3e4166  6
+             text       ece9f4  7 )
 
 IS_CONSOLE=0
 [[ ${TERM:-} == linux ]] && IS_CONSOLE=1
@@ -2333,6 +2334,16 @@ as_user() {  # run as the target user (needed for makepkg / AUR helpers)
     else "$@"; fi
 }
 
+# noctalia_at_least X.Y — the installed Noctalia is X.Y or newer. True when
+# it isn't installed (yet), since you'd then install the current release.
+noctalia_at_least() {
+    local v
+    v="$(noctalia --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -n1)" || v=""
+    [[ -n $v ]] || return 0
+    local a=${v%%.*} b=${v#*.} want_a=${1%%.*} want_b=${1#*.}
+    (( a > want_a || (a == want_a && b >= want_b) ))
+}
+
 get_cfg() {  # get_cfg REPO_PATH DEST  — from the clone, or download it
     if [[ -n $SCRIPT_DIR && -f $SCRIPT_DIR/configs/$1 ]]; then cp "$SCRIPT_DIR/configs/$1" "$2"
     else curl -fsSL "$REPO_RAW/configs/$1" -o "$2" || die "Could not download configs/$1"; fi
@@ -2856,6 +2867,8 @@ run_steps() {
 
     if [[ $BAR_PRESET -eq 1 ]]; then
         get_cfg noctalia/20-bar.toml "$TMP_DIR/20-bar.toml"
+        # layer = "auto" is new in Noctalia 5.6; older versions warn about it.
+        noctalia_at_least 5.6 && sed -i 's/^#layer = "auto"$/layer = "auto"/' "$TMP_DIR/20-bar.toml"
         place_user_file "$TMP_DIR/20-bar.toml" "$NOCTALIA_DIR/20-bar.toml"
         if [[ -f $TARGET_HOME/.local/state/noctalia/settings.toml ]] && grep -q '^\[bar' "$TARGET_HOME/.local/state/noctalia/settings.toml"; then
             warn "Bar settings you changed in Noctalia's Settings window override the bar preset (~/.local/state/noctalia/settings.toml)."

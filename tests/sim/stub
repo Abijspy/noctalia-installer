@@ -5,6 +5,7 @@
 #   STUB_LOG      every call is appended here
 #   STUB_BIN      the directory of stub links (AUR helpers appear there once "built")
 #   STUB_ENABLED  space-separated units systemctl reports as enabled
+#   STUB_NOCTALIA_VERSION  what noctalia --version reports (default 5.6.0)
 n=$(basename "$0")
 has() { grep -qx -- "$1" "${STUB_REPO:-/dev/null}"; }
 last() { local a; for a; do :; done; echo "$a"; }
@@ -31,6 +32,7 @@ case $n in
                 fi ;;
     sway)       [[ $1 == --version ]] && echo "sway version 1.11" ;;
     mango)      [[ $1 == -v ]] && echo "mango 0.18.5" ;;
+    noctalia)   [[ $1 == --version ]] && echo "noctalia v${STUB_NOCTALIA_VERSION:-5.6.0} (stub)" ;;
     dbus-run-session) while [[ $# -gt 0 && $1 != -- ]]; do shift; done; shift; exec "$@" ;;
     gsettings)  [[ $1 == get ]] && echo "'stub-old'" ;;
     xdg-user-dirs-update) exit 1 ;;   # fails, like on CI runners: the install must carry on

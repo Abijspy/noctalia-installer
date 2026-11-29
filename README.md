@@ -29,7 +29,7 @@ Changed your mind? `./install.sh --uninstall` puts your old configs and login sc
 
 ## The installer
 
-The installer is a full-screen terminal UI written in plain bash, so it needs nothing extra on a minimal install. It uses the colors of Noctalia's built-in palette: navy surface, yellow primary, lavender secondary and mint accents. On a bare Linux console it temporarily switches the console to the Noctalia palette and uses symbols the console font can draw. The original palette comes back when the installer exits.
+The installer is a full-screen terminal UI written in plain bash, so it needs nothing extra on a minimal install. It uses the colors of Noctalia's built-in palette (the softer one from Noctalia 5.6): midnight-blue surface, pale yellow primary, lavender secondary and mint accents. On a bare Linux console it temporarily switches the console to the Noctalia palette and uses symbols the console font can draw. The original palette comes back when the installer exits.
 
 | | |
 |---|---|
@@ -185,6 +185,7 @@ Instead of Noctalia's stock bar, the installer writes [`configs/noctalia/20-bar.
 - **Floating:** `margin_edge = 8` and `margin_ends = 12` lift it off the screen edge, with `radius = 16` corners.
 - **Blurred:** `background_opacity = 0.7` makes it see-through, and `compositor_blur = true` blurs what's behind it on compositors that support it (niri, Hyprland, Mango, Umbriel).
 - **Capsules:** `capsule = true` puts a rounded capsule behind each widget.
+- **Above fullscreen apps when you need it** (Noctalia 5.6 and newer): `layer = "auto"` keeps the bar on the Top layer and moves it up to Overlay while a panel you opened from it is showing. On older Noctalia the line stays commented out, because they'd warn about it.
 - **Widgets:**
 
   | Start | Center | End |
@@ -208,7 +209,7 @@ Six original 4K wallpapers in Noctalia's palette replace Noctalia's default wall
 
 Mod+E opens the file manager you pick. Terminal file managers open inside the terminal you chose (e.g. `kitty yazi`, `alacritty -e ranger`).
 
-**[Luciole](https://github.com/noctalia-dev/luciole)**, the Noctalia team's own file manager, is the default on Arch. It's a native Wayland app with tabs, split view, Miller columns and fast previews, and its colours follow your Noctalia theme (the installer turns on Noctalia's `luciole` template). It's only packaged in the AUR, as `luciole-git`, so the installer builds it with your AUR helper (the default helper becomes paru for it), along with `gvfs`, `xdg-terminal-exec` and `ffmpegthumbnailer` for the trash, "open terminal here" and video thumbnails. Without an AUR helper, or on other distributions, the default is Nautilus.
+**[Luciole](https://github.com/noctalia-dev/luciole)**, the Noctalia team's own file manager, is the default on Arch. It's a native Wayland app with tabs, split view, Miller columns and fast previews, and its colours follow your Noctalia theme (the installer turns on Noctalia's `luciole` template, which comes with Noctalia 5.6 and newer). It's only packaged in the AUR, as `luciole-git`, so the installer builds it with your AUR helper (the default helper becomes paru for it), along with `gvfs`, `xdg-terminal-exec` and `ffmpegthumbnailer` for the trash, "open terminal here" and video thumbnails. Without an AUR helper, or on other distributions, the default is Nautilus.
 
 Luciole also becomes the **Open/Save file picker** for other apps, through xdg-desktop-portal. Umbriel's portal picks it automatically. For niri, Hyprland, Sway, Scroll, Mango and Labwc, the installer writes `~/.config/xdg-desktop-portal/<desktop>-portals.conf`: a copy of your system's portal settings for that compositor (or its usual defaults) with one added line, `org.freedesktop.impl.portal.FileChooser=luciole;` followed by whatever handled file dialogs before, so those still work if Luciole isn't running. It takes effect from your next login. KDE Plasma keeps its own file dialogs.
 
@@ -292,7 +293,7 @@ With *from your wallpaper*, all of it changes whenever you pick a new wallpaper.
 - sets the dark preference, icons, cursor and font for GTK apps (through `gsettings` and `settings.ini`);
 - points Qt apps at `qt6ct` (`QT_QPA_PLATFORMTHEME=qt6ct` in each compositor's config), with the colours Noctalia writes.
 
-**Fonts** (`--no-fonts` to skip): Inter for the interface and JetBrains Mono Nerd Font for terminals, set as the system's `sans-serif` and `monospace` in `~/.config/fontconfig/conf.d/60-noctalia-fonts.conf`. Where the Nerd Font isn't packaged, it's downloaded from the Nerd Fonts release into `~/.local/share/fonts`.
+**Fonts** (`--no-fonts` to skip): Inter for the interface and JetBrains Mono Nerd Font for terminals, set as the system's `sans-serif` and `monospace` in `~/.config/fontconfig/conf.d/60-noctalia-fonts.conf`. Noctalia 5.6 and newer use your GTK font (`font-name`) for the shell when `[shell] font_family` is left empty. The installer doesn't set `font_family`, so the shell uses Inter too. Where the Nerd Font isn't packaged, it's downloaded from the Nerd Fonts release into `~/.local/share/fonts`.
 
 **Folders** (`--no-user-dirs` to skip): `xdg-user-dirs` creates Documents, Downloads, Music, Pictures, Videos and the rest, in your language.
 

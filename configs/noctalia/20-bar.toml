@@ -13,6 +13,11 @@
 [bar.default]
 position = "top"
 
+# Noctalia 5.6+: stay on the Top layer, and rise to Overlay while a panel
+# opened from the bar is showing, so it isn't hidden by fullscreen windows.
+# install.sh turns this on when it finds Noctalia 5.6 or newer.
+#layer = "auto"
+
 # Floating: a gap from the screen edge and from both ends.
 margin_edge = 8
 margin_ends = 12

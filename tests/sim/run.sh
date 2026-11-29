@@ -73,6 +73,7 @@ check "umbriel output" grep -q '^\[output.DP-2\]' "$TH/.config/umbriel/config.to
 check "labwc wlr-randr" grep -q 'wlr-randr --output eDP-1 --scale 1.5' "$TH/.config/labwc/autostart"
 check "theme file" grep -q 'builtin = "Tokyo-Night"' "$TH/.config/noctalia/40-theme.toml"
 check "theme templates" grep -q '"niri", "hyprland".*"gtk3", "gtk4", "qt", "kitty"' "$TH/.config/noctalia/40-theme.toml"
+check "bar uses layer auto on Noctalia 5.6" grep -qx 'layer = "auto"' "$TH/.config/noctalia/20-bar.toml"
 check "qt6ct config" test -s "$TH/.config/qt6ct/qt6ct.conf"
 check "gtk settings" grep -q 'gtk-application-prefer-dark-theme=1' "$TH/.config/gtk-3.0/settings.ini"
 check "fontconfig" test -s "$TH/.config/fontconfig/conf.d/60-noctalia-fonts.conf"
@@ -115,10 +116,17 @@ check "Luciole is the default file manager on Arch" called 'luciole-git'
 check "Noctalia's owl is the profile picture" cmp -s "$TH/.face" "$REPO/configs/avatar/noctalia.png"
 check "Mod+E opens Luciole" grep -q 'spawn "luciole"' "$TH/.config/niri/config.kdl"
 check "Luciole is the file picker on niri" grep -q '^org.freedesktop.impl.portal.FileChooser=luciole;gnome;gtk;' "$TH/.config/xdg-desktop-portal/niri-portals.conf"
+check "Luciole follows the theme" grep -q '"luciole"\]' "$TH/.config/noctalia/40-theme.toml"
 run arch --yes --no-tui --compositors=niri --no-greeter --no-services          # a second run backs up our own file
 run arch --uninstall --yes
 check "original is back after two installs" grep -qx '// MINE' "$TH/.config/niri/config.kdl"
 check "portal file removed" test ! -e "$TH/.config/xdg-desktop-portal/niri-portals.conf"
+
+echo "== Noctalia 5.5 doesn't get 5.6-only settings"
+reset
+STUB_NOCTALIA_VERSION=5.5.0 run arch --yes --no-tui --compositors=niri --no-greeter --no-services
+check "finishes without errors" no_errors
+check "bar layer stays commented out" grep -qx '#layer = "auto"' "$TH/.config/noctalia/20-bar.toml"
 
 echo "== Without the app theme, Qt isn't pointed at qt6ct"
 reset
