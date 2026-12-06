@@ -138,6 +138,22 @@ check "no display blocks" bash -c "! grep -q '^output ' '$TH/.config/niri/config
 check "templates without gtk/qt" bash -c "! grep -q gtk3 '$TH/.config/noctalia/40-theme.toml'"
 run arch --uninstall --yes
 
+echo "== DT's wallpapers (optional download)"
+reset
+DTA="$(mktemp -d)"; mkdir -p "$DTA/wallpapers-master/sub"
+printf 'img' > "$DTA/wallpapers-master/0001.jpg"; printf 'img' > "$DTA/wallpapers-master/0002.PNG"
+echo readme > "$DTA/wallpapers-master/README.md"; echo x > "$DTA/wallpapers-master/sub/notes.txt"
+tar -czf "$DTA/dt.tar.gz" -C "$DTA" wallpapers-master
+STUB_DT_ARCHIVE="$DTA/dt.tar.gz" run arch --yes --no-tui --compositors=niri --no-greeter --no-services --dt-wallpapers
+DTD="$TH/Pictures/Wallpapers/dt-wallpapers"
+check "downloaded from DT's GitLab" called 'gitlab.com/dwt1/wallpapers/-/archive/master/wallpapers-master.tar.gz'
+check "images extracted" test -f "$DTD/0001.jpg" -a -f "$DTD/0002.PNG"
+check "only images kept" bash -c "[[ ! -e '$DTD/README.md' && ! -e '$DTD/sub' ]]"
+check "owned by the user" test "$(stat -c %U "$DTD/0001.jpg")" = tester
+run arch --uninstall --yes
+check "removed by --uninstall" test ! -e "$DTD"
+rm -rf "$DTA"
+
 echo "== A profile picture you already have stays"
 reset
 echo mine > "$TH/.face"; chown tester: "$TH/.face"

@@ -38,6 +38,7 @@
 #    --no-user-dirs                   # don't create Documents, Downloads, Music, …
 #    --flathub                        # install Flatpak and add Flathub
 #    --no-avatar                      # don't use Noctalia's owl as your profile picture
+#    --dt-wallpapers                  # also download Derek Taylor's wallpaper collection (large)
 #    --scale=auto|1|1.25|1.5|1.75|2|none
 #                                     # display scale (auto: per display, from its size); none: don't touch displays
 #    --variant=intl                   # keyboard layout variant(s), comma separated like --layout
@@ -93,6 +94,7 @@ FONTS=1
 USER_DIRS=1
 FLATHUB=0
 AVATAR=1
+DT_WALLS=0
 SCALE="auto"
 KB_VARIANT=""
 KB_SWITCH="alt-shift"
@@ -124,6 +126,7 @@ for arg in "$@"; do
         --no-user-dirs)    USER_DIRS=0 ;;
         --flathub)         FLATHUB=1 ;;
         --no-avatar)       AVATAR=0 ;;
+        --dt-wallpapers)   DT_WALLS=1 ;;
         --scale=*)         SCALE="${arg#*=}" ;;
         --variant=*)       KB_VARIANT="${arg#*=}" ;;
         --switch-key=*)    KB_SWITCH="${arg#*=}" ;;
@@ -1378,20 +1381,22 @@ p_look() {
         "Fonts|Inter for the interface · JetBrains Mono Nerd Font|fonts"
         "Folders|Documents, Downloads, Music, Pictures, Videos…|dirs"
         "Profile picture|Noctalia's owl · keeps a picture you already have|avatar"
+        "DT's wallpapers|hundreds more from gitlab.com/dwt1 · large download|dtwalls"
     ) ticked=""
     [[ $CONFIGS_ONLY -eq 0 ]] && opts+=("Flathub|Flatpak apps from flathub.org|flathub")
     [[ $DARK_APPS -eq 1 ]] && ticked+="apptheme "
     [[ $FONTS -eq 1 ]] && ticked+="fonts "
     [[ $USER_DIRS -eq 1 ]] && ticked+="dirs "
     [[ $AVATAR -eq 1 ]] && ticked+="avatar "
+    [[ $DT_WALLS -eq 1 ]] && ticked+="dtwalls "
     [[ $FLATHUB -eq 1 ]] && ticked+="flathub "
     screen "Extras" "Finishing touches" "So apps match the desktop from the first login."
     nav_footer "space" "toggle" "enter" "continue"
     checklist 9 "$ticked" 0 "${opts[@]}" || return 2
-    DARK_APPS=0; FONTS=0; USER_DIRS=0; FLATHUB=0; AVATAR=0
+    DARK_APPS=0; FONTS=0; USER_DIRS=0; FLATHUB=0; AVATAR=0; DT_WALLS=0
     local v
     for v in $ANSWER; do
-        case $v in apptheme) DARK_APPS=1 ;; fonts) FONTS=1 ;; dirs) USER_DIRS=1 ;; flathub) FLATHUB=1 ;; avatar) AVATAR=1 ;; esac
+        case $v in apptheme) DARK_APPS=1 ;; fonts) FONTS=1 ;; dirs) USER_DIRS=1 ;; flathub) FLATHUB=1 ;; avatar) AVATAR=1 ;; dtwalls) DT_WALLS=1 ;; esac
     done
 }
 switch_label() {
@@ -1769,6 +1774,7 @@ build_install_steps() {
     [[ $LID_FIX -eq 1 ]] && INSTALL_STEPS+=("lid|Configure lid close")
     if [[ $INSTALL_GREETER -eq 1 ]]; then INSTALL_STEPS+=("greeter|Set up Noctalia Greeter" "dm|Enable the login screen"); fi
     INSTALL_STEPS+=("look|Theme apps, fonts and folders")
+    [[ $DT_WALLS -eq 1 ]] && INSTALL_STEPS+=("dtwalls|Download DT's wallpapers")
     [[ $FLATHUB -eq 1 ]] && INSTALL_STEPS+=("flathub|Add Flathub")
     [[ $SERVICES -eq 1 ]] && INSTALL_STEPS+=("services|Enable desktop services")
     [[ $NVIDIA_FIX -eq 1 ]] && INSTALL_STEPS+=("nvidia|Apply NVIDIA tweaks")
@@ -2006,6 +2012,34 @@ set_avatar() {
     fi
 }
 
+# ---------- extra wallpapers: Derek Taylor's collection ----------
+# Downloaded from its GitLab repository at install time (not shipped
+# here). The images belong to their creators; DT collected them.
+DT_WALLS_URL="https://gitlab.com/dwt1/wallpapers/-/archive/master/wallpapers-master.tar.gz"
+dt_walls_dir() { echo "$TARGET_HOME/Pictures/Wallpapers/dt-wallpapers"; }
+install_dt_walls() {
+    local dir tmp="$TMP_DIR/dt-walls.tar.gz" n
+    dir="$(dt_walls_dir)"
+    if ! curl -fL --retry 2 -o "$tmp" "$DT_WALLS_URL" 2>>"$LOG"; then
+        warn "Couldn't download DT's wallpapers from gitlab.com; get them later from https://gitlab.com/dwt1/wallpapers"
+        return 0
+    fi
+    mk_user_dir "$TARGET_HOME/Pictures" "$TARGET_HOME/Pictures/Wallpapers"
+    [[ -e $dir ]] || rec userdir "$dir"
+    mkdir -p "$dir"
+    if ! tar -xzf "$tmp" -C "$dir" --strip-components=1 2>>"$LOG"; then
+        warn "DT's wallpaper download was incomplete; get them later from https://gitlab.com/dwt1/wallpapers"
+        return 0
+    fi
+    # Keep only the images: no README, licence or repo files
+    find "$dir" -type f ! \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -delete
+    find "$dir" -mindepth 1 -type d -empty -delete
+    [[ $IS_ROOT -eq 1 ]] && chown -R "$TARGET_USER:$TARGET_GROUP" "$dir"
+    rm -f "$tmp"
+    n="$(find "$dir" -type f | wc -l)"
+    ok "Added $n wallpapers from DT's collection to $dir"
+}
+
 # ---------- --dry-run: show the plan, change nothing ----------
 planned_files() {  # every file the install would write, one per line
     local c
@@ -2076,6 +2110,7 @@ print_plan() {
     [[ $DARK_APPS -eq 1 ]] && echo "  • dark GTK and Qt apps: adw-gtk3, Papirus icons, Adwaita cursor, qt6ct"
     [[ $FONTS -eq 1 ]] && echo "  • fonts: Inter for the interface, JetBrains Mono Nerd Font for terminals"
     [[ $USER_DIRS -eq 1 ]] && echo "  • create Documents, Downloads, Music, Pictures, Videos…"
+    [[ $DT_WALLS -eq 1 ]] && echo "  • download Derek Taylor's wallpaper collection into $home/Pictures/Wallpapers/dt-wallpapers (large)"
     [[ $AVATAR -eq 1 ]] && echo "  • use Noctalia's owl as the profile picture, unless one is already set (~/.face and AccountsService)"
     if [[ $INSTALL_APPS -eq 1 && $FM_APP == luciole ]]; then
         local pc pn; for pc in "${COMPS[@]}"; do pn="$(portal_desktop "$pc")"
@@ -2935,6 +2970,9 @@ run_steps() {
     fi
     progress 96 look "Theming apps, fonts and folders…"
     apply_look
+    if [[ $DT_WALLS -eq 1 ]]; then
+        run_long 96 97 dtwalls "Downloading DT's wallpaper collection (large, this can take a while)…" install_dt_walls
+    fi
 
     if [[ $SERVICES -eq 1 ]]; then
         progress 97 services "Enabling desktop services…"

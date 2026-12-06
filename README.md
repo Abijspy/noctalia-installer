@@ -71,7 +71,7 @@ On other distributions, compositors your distribution doesn't package are greyed
    - keep yay or paru if one is already installed, install **paru** or **yay**, or skip it;
    - Scroll and Umbriel are only in the AUR, so they need a helper.
 
-   Then the **colour theme** (see [Themes and app looks](#themes-and-app-looks)) and the **finishing touches**: dark app theme, fonts, standard folders, profile picture and Flathub.
+   Then the **colour theme** (see [Themes and app looks](#themes-and-app-looks)) and the **finishing touches**: dark app theme, fonts, standard folders, profile picture, DT's wallpaper collection and Flathub.
 5. **Apps:**
    - terminal: alacritty, kitty, foot, ghostty or wezterm;
    - file manager: Luciole (the default where its stable package exists), 10 other graphical and 5 terminal file managers, or none (see [File managers](#file-managers));
@@ -204,6 +204,15 @@ Six original 4K wallpapers in Noctalia's palette replace Noctalia's default wall
 - **Choosing:** pick the starting wallpaper in the installer or with `--wallpaper=moonrise|aurora|dunes|waves|nebula|orbit`. `--wallpaper=none` (or unticking it under Extras) keeps Noctalia's own.
 - **Changing later:** use Noctalia's wallpaper panel. A wallpaper picked there is saved to `~/.local/state/noctalia/settings.toml` and takes precedence over the config file.
 - **Licence:** the wallpapers are generated for this project by [`tools/gen-wallpapers.py`](tools/gen-wallpapers.py), so you can regenerate or tweak them.
+
+### Extra wallpapers: DT's collection
+
+Tick *DT's wallpapers* under *Finishing touches*, or use `--dt-wallpapers`, to also get [Derek Taylor's wallpaper collection](https://gitlab.com/dwt1/wallpapers), hundreds of images he has collected over the years. It's off by default because it's a large download.
+
+- The installer downloads the collection straight from DT's GitLab repository while installing (it isn't shipped in this repo) and keeps only the images, in `~/Pictures/Wallpapers/dt-wallpapers/`. Noctalia's wallpaper picker shows them alongside the bundled six, and random wallpaper changes include them.
+- If the download fails, the install carries on with a note; you can get the collection later from the same link.
+- `--uninstall` removes the folder.
+- The images belong to their respective creators; DT collected them, and this installer only fetches them for you. Check the original sources before using any of them beyond your own desktop.
 
 ## File managers
 
@@ -380,6 +389,7 @@ Packages stay installed; it prints the list so you can remove them yourself. Fil
 | `--no-user-dirs` | Don't create Documents, Downloads, … |
 | `--flathub` | Install Flatpak and add Flathub |
 | `--no-avatar` | Don't use Noctalia's owl as your profile picture |
+| `--dt-wallpapers` | Also download Derek Taylor's wallpaper collection (large) into `~/Pictures/Wallpapers/dt-wallpapers` |
 | `--scale=…` | `auto` (per display), `1` `1.25` `1.5` `1.75` `2`, or `none` to leave displays alone |
 | `--variant=…` | Keyboard layout variant(s), comma separated like `--layout`, e.g. `intl` or `intl,` |
 | `--switch-key=…` | Key that switches layouts: `alt-shift` (default) `ctrl-shift` `caps` `ralt` `menu` |

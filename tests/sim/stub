@@ -21,7 +21,11 @@ case $n in
     pacman)     [[ $1 == -Qq ]] && exit 1 ;;   # -Si: every Arch package "exists"
     dpkg)       [[ $1 == --print-architecture ]] && echo amd64 ;;
     curl|wget)  for ((i = 1; i <= $#; i++)); do
-                    [[ ${!i} == -o || ${!i} == -qO ]] && { j=$((i + 1)); echo stub > "${!j}"; }
+                    [[ ${!i} == -o || ${!i} == -qO ]] || continue
+                    j=$((i + 1))
+                    # STUB_DT_ARCHIVE stands in for DT's wallpaper archive
+                    if [[ $* == *dwt1/wallpapers* && -n ${STUB_DT_ARCHIVE:-} ]]; then cp "$STUB_DT_ARCHIVE" "${!j}"
+                    else echo stub > "${!j}"; fi
                 done ;;
     git)        mkdir -p "$(last "$@")" ;;
     makepkg)    case $PWD in
