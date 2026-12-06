@@ -63,6 +63,8 @@ for f in niri/config.kdl hypr/hyprland.lua sway/config scroll/config mango/confi
     check "wrote $f" test -s "$TH/.config/$f"
 done
 check "keyboard layout applied" grep -q 'layout "de,us"' "$TH/.config/niri/config.kdl"
+check "Print uses Noctalia's screenshot" grep -q 'Print       { spawn "noctalia" "msg" "screenshot-region"; }' "$TH/.config/niri/config.kdl"
+check "temporary sudo rule removed" test ! -e /etc/sudoers.d/99-noctalia-installer-tmp
 check "keyboard variant applied" grep -q 'kb_variant = "nodeadkeys,"' "$TH/.config/hypr/hyprland.lua"
 check "keyboard options applied" grep -q 'xkb_options "grp:ctrl_shift_toggle,caps:escape"' "$TH/.config/sway/config"
 check "labwc keyboard options" grep -qx 'XKB_DEFAULT_OPTIONS=grp:ctrl_shift_toggle,caps:escape' "$TH/.config/labwc/environment"
@@ -136,6 +138,16 @@ check "no qt6ct in niri" bash -c "! grep -q QT_QPA_PLATFORMTHEME '$TH/.config/ni
 check "sway env is empty" grep -qx 'set \$env env' "$TH/.config/sway/config"
 check "no display blocks" bash -c "! grep -q '^output ' '$TH/.config/niri/config.kdl'"
 check "templates without gtk/qt" bash -c "! grep -q gtk3 '$TH/.config/noctalia/40-theme.toml'"
+run arch --uninstall --yes
+
+echo "== A failing AUR helper build doesn't stop the install"
+reset
+STUB_FAIL_MAKEPKG=1 run arch --yes --no-tui --compositors=niri,umbriel --aur-helper=yay --no-greeter --no-services
+check "carries on to the end" grep -q 'Done\|ready' <<< "$OUT"
+check "tried yay, then yay-bin" bash -c "grep -qF 'aur.archlinux.org/yay.git' '$LOGF' && grep -qF 'aur.archlinux.org/yay-bin.git' '$LOGF'"
+check "warns about the AUR" grep -q "Couldn't build yay" <<< "$OUT"
+check "still writes the Umbriel config" test -s "$TH/.config/umbriel/config.toml"
+check "temporary sudo rule removed" test ! -e /etc/sudoers.d/99-noctalia-installer-tmp
 run arch --uninstall --yes
 
 echo "== DT's wallpapers (optional download)"

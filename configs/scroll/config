@@ -190,7 +190,8 @@ bindsym $mod+Ctrl+9 move container to workspace number 9
 # Screenshots (Noctalia)
 bindsym Print exec $ipc screenshot-region
 bindsym Ctrl+Print exec $ipc screenshot-fullscreen
-bindsym Mod1+Print exec $ipc screenshot-annotate
+bindsym Mod1+Print exec $ipc screenshot-window
+bindsym Shift+Print exec $ipc screenshot-annotate
 
 # Session
 bindsym $mod+Shift+p exec $ipc dpms-off

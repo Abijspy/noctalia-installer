@@ -642,7 +642,9 @@ die()  { printf '%s ✗  %s %s\n' "$c_red" "$c_off" "$*" >&2; exit 1; }
 SUDOERS_TMP="/etc/sudoers.d/99-noctalia-installer-tmp"
 cleanup() {
     [[ $UI == tui ]] && ui_restore
-    [[ $EUID -eq 0 && -f $SUDOERS_TMP ]] && rm -f "$SUDOERS_TMP"
+    # The temporary no-password sudo rule never outlives the installer
+    if [[ $EUID -eq 0 ]]; then rm -f "$SUDOERS_TMP"
+    elif command -v sudo >/dev/null; then sudo -n rm -f "$SUDOERS_TMP" 2>/dev/null; fi
     rm -rf "$TMP_DIR" "$WARN_FILE"
     [[ -n ${KEEPALIVE_PID:-} ]] && kill "$KEEPALIVE_PID" 2>/dev/null
     true
@@ -754,6 +756,7 @@ if [[ $IS_ROOT -eq 0 && $CONFIGS_ONLY -eq 0 && $DRY_RUN -eq 0 ]]; then
     if [[ $UNINSTALL -eq 1 ]]; then info "Administrator rights are needed to undo system changes."
     else info "Administrator rights are needed to install packages."; fi
     sudo -v </dev/tty || die "sudo authentication failed."
+    sudo -n rm -f "$SUDOERS_TMP"   # left behind by an installer that was killed
     ( while kill -0 $$ 2>/dev/null; do sudo -n true; sleep 45; done ) 2>/dev/null &
     KEEPALIVE_PID=$!
 fi
@@ -2671,10 +2674,23 @@ write_comp_config() {  # write_comp_config ID
     esac
 }
 
-# Root installs build AUR packages as the target user, whose sudo needs
-# a password; allow it without one only for the length of the install.
-aur_sudo_open()  { [[ $IS_ROOT -eq 1 ]] || return 0; echo "$TARGET_USER ALL=(ALL:ALL) NOPASSWD: ALL" > "$SUDOERS_TMP"; chmod 440 "$SUDOERS_TMP"; }
-aur_sudo_close() { [[ $IS_ROOT -eq 1 ]] || return 0; rm -f "$SUDOERS_TMP"; }
+# makepkg, yay and paru call sudo themselves, many times. Behind the
+# installer's screen those calls can't reuse your sudo login (each would
+# ask for the password again, unseen), so while installing, the user
+# gets sudo without a password. The rule is checked with visudo first and
+# removed when the installer exits, however it exits.
+sudo_rule_open() {  # sudo_rule_open USER
+    local tmp="$TMP_DIR/sudoers"
+    printf '# noctalia-installer: removed when the installer exits\n%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$1" > "$tmp"
+    if command -v visudo >/dev/null || [[ -x /usr/sbin/visudo ]]; then
+        as_root "$(command -v visudo || echo /usr/sbin/visudo)" -cqf "$tmp" || return 0
+    fi
+    as_root install -m 0440 -o root -g root "$tmp" "$SUDOERS_TMP"
+}
+sudo_rule_close() { as_root rm -f "$SUDOERS_TMP"; }
+# Root installs build AUR packages as the target user.
+aur_sudo_open()  { [[ $IS_ROOT -eq 1 ]] || return 0; sudo_rule_open "$TARGET_USER"; }
+aur_sudo_close() { [[ $IS_ROOT -eq 1 ]] || return 0; sudo_rule_close; }
 
 install_browser() {
     local id=$BROWSER_APP src pkg bin fp
@@ -2715,13 +2731,23 @@ install_aur_helper() {
     #   git clone https://aur.archlinux.org/yay.git   (or paru.git)
     #   cd yay && makepkg -si
     # makepkg -s pulls in the build tools: go for yay, rust (cargo) for paru.
-    local d; d="$(mktemp -d)"
+    # If building from source fails (it compiles Go or Rust), the prebuilt
+    # $AUR_HELPER-bin package from the AUR is tried next.
+    local d pkg; d="$(mktemp -d)"
     [[ $IS_ROOT -eq 1 ]] && chown "$TARGET_USER:$TARGET_GROUP" "$d"
-    pm_install git base-devel
-    as_user git clone "https://aur.archlinux.org/${AUR_HELPER}.git" "$d/$AUR_HELPER"
-    ( cd "$d/$AUR_HELPER" && as_user makepkg -si --noconfirm )
+    pm_install git base-devel || return 1
+    for pkg in "$AUR_HELPER" "$AUR_HELPER-bin"; do
+        echo "==> Building $pkg from the AUR"
+        rm -rf "${d:?}/$pkg"
+        if as_user git clone --depth 1 "https://aur.archlinux.org/$pkg.git" "$d/$pkg" </dev/null \
+            && ( cd "$d/$pkg" && as_user makepkg -si --noconfirm --needed </dev/null ) \
+            && command -v "$AUR_HELPER" >/dev/null; then
+            break
+        fi
+        echo "==> Building $pkg failed"
+    done
     rm -rf "$d"
-    command -v "$AUR_HELPER" >/dev/null || die "$AUR_HELPER didn't install — see $LOG"
+    command -v "$AUR_HELPER" >/dev/null || return 1
     ok "Installed $AUR_HELPER"
 }
 
@@ -2731,7 +2757,7 @@ aur_install() {  # aur_install PKG...
         yay)  flags+=(--answerdiff None --answerclean None --answeredit None --removemake) ;;
         paru) flags+=(--skipreview --removemake) ;;
     esac
-    as_user "$AUR_HELPER" "${flags[@]}" "$@"
+    as_user "$AUR_HELPER" "${flags[@]}" "$@" </dev/null   # nothing may wait for input behind the UI
 }
 
 run_steps() {
@@ -2757,6 +2783,7 @@ run_steps() {
     NOCTALIA_DIR="$CONFIG_HOME/noctalia"
     manifest_open
     fm_resolve
+    [[ $IS_ROOT -eq 0 && $CONFIGS_ONLY -eq 0 ]] && sudo_rule_open "$(id -un)"
     rec run "$(date +%Y-%m-%dT%H:%M:%S)" "$VERSION" "${COMPS[*]}"
 
     # --- packages ---
@@ -2801,8 +2828,10 @@ run_steps() {
     if [[ $AUR_HELPER != none ]]; then
         aur_sudo_open
         if [[ $AUR_HELPER != "$EXISTING_HELPER" ]]; then
-            run_long 56 62 helper "Building $AUR_HELPER from the AUR…" install_aur_helper \
-                || { aur_sudo_close; die "Installing $AUR_HELPER failed — see $LOG"; }
+            if ! run_long 56 62 helper "Building $AUR_HELPER from the AUR…" install_aur_helper; then
+                warn "Couldn't build $AUR_HELPER (or $AUR_HELPER-bin) from the AUR; carrying on without AUR packages. Details: $LOG"
+                AUR_FAILED=1
+            fi
         fi
         if needs_aur; then
             local aurp=()
@@ -2810,17 +2839,22 @@ run_steps() {
                 # shellcheck disable=SC2207
                 aurp+=($(comp_aur_pkgs "$c"))
             done
-            run_long 62 72 aur "Building ${aurp[*]} from the AUR (this can take a while)…" aur_install "${aurp[@]}" \
-                || { aur_sudo_close; die "AUR build failed — see $LOG"; }
-            ok "Built ${aurp[*]}"
+            if [[ ${AUR_FAILED:-0} -eq 1 ]]; then
+                warn "Skipped ${aurp[*]} (no AUR helper). Their configs are written; install them later with yay or paru."
+            elif run_long 62 72 aur "Building ${aurp[*]} from the AUR (this can take a while)…" aur_install "${aurp[@]}"; then
+                ok "Built ${aurp[*]}"
+            else
+                warn "Building ${aurp[*]} from the AUR failed; their configs are written, install them later with $AUR_HELPER. Details: $LOG"
+            fi
         fi
         aur_sudo_close
+        [[ ${AUR_FAILED:-0} -eq 1 ]] && AUR_HELPER=none   # e.g. an AUR browser then comes from Flathub
     fi
 
     # --- browser: distribution package, AUR (Arch), or Flathub ---
     if [[ $INSTALL_APPS -eq 1 && $BROWSER_APP != none && $CONFIGS_ONLY -eq 0 ]]; then
         run_long 72 73 browser "Installing $(browser_field "$BROWSER_APP" 2)…" install_browser \
-            || die "Installing the browser failed — see $LOG"
+            || warn "Installing $(browser_field "$BROWSER_APP" 2) failed; install it yourself later. Details: $LOG"
         # run_long may run it in the background, so the command comes back via a file
         BROWSER_CMD="$(cat "$TMP_DIR/browser_cmd" 2>/dev/null)"
     elif [[ $BROWSER_APP != none ]]; then
@@ -2991,6 +3025,7 @@ run_steps() {
         for c in "${COMPS[@]}"; do need+=("$(comp_field "$c" 2)"); done
         warn "Configs only: ${FAMILY_NOTE} Install Noctalia and ${need[*]} yourself: https://docs.noctalia.dev/noctalia/getting-started/installation/"
     fi
+    [[ $IS_ROOT -eq 0 && $CONFIGS_ONLY -eq 0 ]] && sudo_rule_close
     progress 100 "done" "Done."
 }
 

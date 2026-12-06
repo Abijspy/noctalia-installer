@@ -28,7 +28,8 @@ case $n in
                     else echo stub > "${!j}"; fi
                 done ;;
     git)        mkdir -p "$(last "$@")" ;;
-    makepkg)    case $PWD in
+    makepkg)    [[ -n ${STUB_FAIL_MAKEPKG:-} ]] && exit 1
+                case $PWD in
                     */paru|*/yay) h=$(basename "$PWD"); ln -sf "$(readlink -f "$0")" "$STUB_BIN/$h" ;;
                 esac ;;
     systemctl)  if [[ $1 == is-enabled ]]; then

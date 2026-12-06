@@ -163,7 +163,7 @@ Every config is built from the niri one, so all compositors share the same look 
 | `Super+1…9` / `Super+Ctrl+1…9` | Go to / move to workspace |
 | `Super+U` / `Super+I` (or `Page Down/Up`) | Next / previous workspace |
 | `Super+-` / `Super+=` | Narrower / wider (add `Shift` for height) |
-| `Print` / `Ctrl+Print` / `Alt+Print` | Screenshot region / screen / annotate |
+| `Print` / `Ctrl+Print` / `Alt+Print` / `Shift+Print` | Noctalia screenshot: region / screen / window / annotate |
 | `Super+Shift+P` | Monitors off |
 | `Super+Shift+E` | Quit |
 
@@ -283,9 +283,10 @@ The browser screen shows which source will be used, and Mod+B launches whatever 
   cd yay && makepkg -si
   ```
   `makepkg -s` pulls in the build tools (Go for yay, Rust for paru). AUR packages (Scroll, Umbriel, AUR browsers) are then installed through the helper, also as your user.
-  - Run as root, the installer gives that user passwordless `sudo` only while it builds, and removes the rule straight after (and on exit).
+  - If building yay or paru fails, the installer tries the prebuilt `yay-bin` or `paru-bin`. If that fails too, AUR packages are skipped with a warning and the rest of the install (configs included) still finishes; an AUR browser then comes from Flathub when you turned that on.
+- **One password prompt:** you type your password once at the start. Because makepkg, yay and paru call `sudo` themselves, and nothing can answer a prompt behind the installer screen, the installer adds a temporary rule, `/etc/sudoers.d/99-noctalia-installer-tmp`, that lets your user (or the target user, when run as root) use `sudo` without a password. It's checked with `visudo` first and removed when the installer finishes, exits or is interrupted; a rule left by a killed run is removed at the next start.
 - A config for each compositor you picked (see the table above). Any existing file is backed up first.
-- `~/.config/noctalia/10-installer.toml`, which turns on overview type-to-launch for niri and Umbriel and the polkit agent, and `40-theme.toml` with the [colour theme](#themes-and-app-looks).
+- `~/.config/noctalia/10-installer.toml`, which turns on overview type-to-launch for niri and Umbriel and Noctalia's built-in polkit agent (the only agent installed, so it handles every password dialog), and `40-theme.toml` with the [colour theme](#themes-and-app-looks).
 - If you choose the greeter: `noctalia-greeter` (which pulls in `greetd`) and `polkit`. The installer sets `command` in `[default_session]` of `/etc/greetd/config.toml`, keeps the greeter account your distribution's greetd already uses (or sets `greeter` if there is none), and leaves the rest of the file unchanged. On Debian and Ubuntu the greeter package configures greetd itself, so the file isn't touched:
   ```toml
   [default_session]

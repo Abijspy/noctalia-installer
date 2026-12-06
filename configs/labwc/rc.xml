@@ -121,7 +121,8 @@
     <!-- Screenshots (Noctalia) -->
     <keybind key="Print"><action name="Execute"><command>noctalia msg screenshot-region</command></action></keybind>
     <keybind key="C-Print"><action name="Execute"><command>noctalia msg screenshot-fullscreen</command></action></keybind>
-    <keybind key="A-Print"><action name="Execute"><command>noctalia msg screenshot-annotate</command></action></keybind>
+    <keybind key="A-Print"><action name="Execute"><command>noctalia msg screenshot-window</command></action></keybind>
+    <keybind key="S-Print"><action name="Execute"><command>noctalia msg screenshot-annotate</command></action></keybind>
 
     <!-- Session -->
     <keybind key="W-S-p"><action name="Execute"><command>noctalia msg dpms-off</command></action></keybind>

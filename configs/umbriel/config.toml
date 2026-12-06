@@ -222,7 +222,8 @@ blur_optimized = false
 # Screenshots (Noctalia)
 "Print" = "spawn noctalia msg screenshot-region"
 "Ctrl+Print" = "spawn noctalia msg screenshot-fullscreen"
-"Alt+Print" = "spawn noctalia msg screenshot-annotate"
+"Alt+Print" = "spawn noctalia msg screenshot-window"
+"Shift+Print" = "spawn noctalia msg screenshot-annotate"
 
 # Session
 "Mod+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }

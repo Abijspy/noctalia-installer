@@ -209,7 +209,8 @@ hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 -- Screenshots (Noctalia)
 hl.bind("Print", hl.dsp.exec_cmd(ipc .. "screenshot-region"))
 hl.bind("CTRL + Print", hl.dsp.exec_cmd(ipc .. "screenshot-fullscreen"))
-hl.bind("ALT + Print", hl.dsp.exec_cmd(ipc .. "screenshot-annotate"))
+hl.bind("ALT + Print", hl.dsp.exec_cmd(ipc .. "screenshot-window"))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(ipc .. "screenshot-annotate"))
 
 -- Session
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd(ipc .. "dpms-off"))

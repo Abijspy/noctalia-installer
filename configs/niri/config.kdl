@@ -325,10 +325,11 @@ binds {
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
     Mod+W       { toggle-column-tabbed-display; }
 
-    // Screenshots (niri built-in)
-    Print      { screenshot; }
-    Ctrl+Print { screenshot-screen; }
-    Alt+Print  { screenshot-window; }
+    // Screenshots: Noctalia's own (region picker, annotation editor, sound)
+    Print       { spawn "noctalia" "msg" "screenshot-region"; }
+    Ctrl+Print  { spawn "noctalia" "msg" "screenshot-fullscreen"; }
+    Alt+Print   { spawn "noctalia" "msg" "screenshot-window"; }
+    Shift+Print { spawn "noctalia" "msg" "screenshot-annotate"; }
 
     // Session
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
