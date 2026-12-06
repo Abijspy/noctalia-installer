@@ -40,6 +40,12 @@ case $n in
     noctalia)   [[ $1 == --version ]] && echo "noctalia v${STUB_NOCTALIA_VERSION:-5.6.0} (stub)" ;;
     dbus-run-session) while [[ $# -gt 0 && $1 != -- ]]; do shift; done; shift; exec "$@" ;;
     gsettings)  [[ $1 == get ]] && echo "'stub-old'" ;;
+    noctalia-greeter-apply-appearance)
+                if [[ $1 == --setup-system ]]; then
+                    mkdir -p /var/lib/noctalia-greeter
+                    [[ -f /var/lib/noctalia-greeter/sync.toml ]] || printf '# sync state\n[session]\nlast = "niri"\n' > /var/lib/noctalia-greeter/sync.toml
+                fi ;;
+    noctalia-greeter) [[ -n ${STUB_NO_PWLESS:-} ]] && exit 1 ;;
     xdg-user-dirs-update) exit 1 ;;   # fails, like on CI runners: the install must carry on
 esac
 exit 0

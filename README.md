@@ -294,6 +294,11 @@ The browser screen shows which source will be used, and Mod+B launches whatever 
   user = "greeter"
   ```
   It then runs `noctalia-greeter-apply-appearance --setup-system` and enables `greetd`. Your old login manager is disabled but not stopped, so your current session keeps running. The switch happens when you reboot.
+- **The login screen matches your desktop:** the greeter starts in the same [colour theme](#themes-and-app-looks) and default wallpaper you picked.
+  - The installer sets `scheme` (and `[appearance.wallpaper]`, pointing at a copy in `/var/lib/noctalia-greeter/`) in the greeter's own `sync.toml`. That file is backed up first, and a scheme you pick on the login screen still wins.
+  - With **From your wallpaper**, the greeter starts on Noctalia's palette and gets your wallpaper's colours at the first sync.
+  - To keep it in step later, the installer turns on Noctalia's `auto_sync` (`[shell.greeter_sync]` in `10-installer.toml`). Noctalia then syncs the theme, wallpaper, font and monitor layout to the greeter whenever they change.
+  - So that each sync doesn't ask for your password, it runs `noctalia-greeter passwordless-sync enable <you>`. This Polkit rule only covers the greeter's appearance sync. `--uninstall` removes it. Greeters older than 1.5 don't support this: `auto_sync` stays off, and you sync with **Settings → Lock Screen → Sync Greeter**.
 
 ## Themes and app looks
 

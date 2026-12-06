@@ -1813,6 +1813,66 @@ write_theme_toml() {  # write_theme_toml FILE
     } > "$1"
 }
 
+GREETER_STATE=/var/lib/noctalia-greeter
+# The login screen starts in the installer's colour theme and wallpaper. Noctalia
+# then re-syncs it (auto_sync) whenever the theme, wallpaper or font changes.
+greeter_match_theme() {  # greeter_match_theme GREETER_USER
+    local g=$1 gg dir=$GREETER_STATE scheme wall="" cur bak tmp="$TMP_DIR/greeter-sync.toml"
+    gg="$(id -gn "$g")"
+    if ! as_root test -d "$dir"; then
+        warn "No $dir yet; the login screen keeps its default look until you sync it from Noctalia."
+        return 0
+    fi
+    # Same palette names as Noctalia's. Wallpaper colours arrive with the first sync.
+    scheme="$(theme_field "$COLOR_THEME" 2)"; [[ -n $scheme ]] || scheme=Noctalia
+    if [[ $WALLPAPERS_ON -eq 1 && -f $TMP_DIR/noctalia-$WALLPAPER.jpg ]]; then
+        wall="$dir/wallpaper-installer.jpg"
+        as_root test -e "$wall" || rec sysfile "$wall"
+        as_root install -m 0644 -o "$g" -g "$gg" "$TMP_DIR/noctalia-$WALLPAPER.jpg" "$wall"
+    fi
+    cur="$dir/sync.toml"
+    if as_root test -f "$cur"; then
+        bak="$cur.bak.$(date +%Y%m%d-%H%M%S)"; as_root cp -p "$cur" "$bak"
+        rec sysrestore "$cur" "$bak"
+        as_root cat "$cur" > "$tmp.in"
+    else
+        rec sysrestore "$cur" -
+        : > "$tmp.in"
+    fi
+    # sync.toml is the greeter's own lower-priority state: picking another scheme on
+    # the login screen, or a sync from Noctalia, still overrides this.
+    awk -v scheme="$scheme" -v wall="$wall" '
+        /^[[:space:]]*\[/ {
+            sec = $0; gsub(/[[:space:]]/, "", sec)
+            skip = (wall != "" && sec == "[appearance.wallpaper]")
+            if (sec == "[appearance]") { print; print "scheme = \"" scheme "\""; had = 1; next }
+        }
+        skip { next }
+        sec == "[appearance]" && /^[[:space:]]*scheme[[:space:]]*=/ { next }
+        { print }
+        END {
+            if (!had) printf "\n[appearance]\nscheme = \"%s\"\n", scheme
+            if (wall != "") printf "\n[appearance.wallpaper]\npath = \"%s\"\nfill_mode = \"crop\"\n", wall
+        }' "$tmp.in" > "$tmp"
+    as_root install -m 0644 -o "$g" -g "$gg" "$tmp" "$cur"
+    if [[ $COLOR_THEME == wallpaper ]]; then ok "Noctalia Greeter gets your wallpaper's colours at the first login"
+    else ok "Noctalia Greeter uses the $(theme_field "$COLOR_THEME" 3) theme$([[ -n $wall ]] && echo " and the ${WALLPAPER^} wallpaper")"; fi
+
+    # Keep it in step later without a password prompt each time. The rule only covers
+    # the greeter's appearance sync (Noctalia Greeter 1.5 and newer).
+    if command -v noctalia-greeter >/dev/null \
+        && as_root noctalia-greeter passwordless-sync enable "$TARGET_USER" >>"$LOG" 2>&1; then
+        rec greeter_sync "$TARGET_USER"
+        local t="$NOCTALIA_DIR/10-installer.toml"
+        if [[ -f $t ]] && ! grep -q '^\[shell\.greeter_sync\]' "$t"; then
+            printf '\n[shell.greeter_sync]\nauto_sync = true\n' | as_user tee -a "$t" >/dev/null
+        fi
+        ok "Noctalia keeps the login screen in step with your theme and wallpaper"
+    else
+        warn "This greeter can't sync without a password; after changing the theme use Settings → Lock Screen → Sync Greeter."
+    fi
+}
+
 user_gsettings() {  # user_gsettings KEY VALUE — org.gnome.desktop.interface, recorded for --uninstall
     command -v gsettings >/dev/null && command -v dbus-run-session >/dev/null || return 0
     local old
@@ -2105,6 +2165,8 @@ print_plan() {
     [[ $LID_FIX -eq 1 ]] && echo "  • write /etc/systemd/logind.conf.d/10-noctalia-lid.conf (the compositor handles the lid)"
     if [[ $INSTALL_GREETER -eq 1 ]]; then
         echo "  • point greetd ($GREETD_CONF, backed up) at Noctalia Greeter"
+        echo "  • give the login screen the same colour theme$([[ $WALLPAPERS_ON -eq 1 ]] && echo " and wallpaper") ($GREETER_STATE/sync.toml, backed up),"
+        echo "    and let Noctalia keep it in step (auto_sync; passwordless greeter sync for $TARGET_USER)"
         if [[ -n $CURRENT_DM && $SWITCH_DM -eq 1 ]]; then echo "  • disable $CURRENT_DM and enable greetd"
         elif [[ -z $CURRENT_DM ]]; then echo "  • enable greetd"; fi
     fi
@@ -2161,7 +2223,7 @@ do_uninstall() {
     while IFS=$'\t' read -r kind a b; do
         case $kind in
             file|moved|sysfile) key="$kind:$a" ;;
-            greetd|kde_blur|kde_rule|flathub) key=$kind ;;
+            greetd|kde_blur|kde_rule|flathub|greeter_sync) key=$kind ;;
             userdir|gsetting|sysrestore) key="$kind:$a" ;;
             dm_disabled|enabled) key="$kind:$a" ;;
             *) continue ;;
@@ -2189,6 +2251,7 @@ do_uninstall() {
             sysrestore) if [[ $b == - ]]; then echo "  • remove $a"; else echo "  • restore $a from its backup"; fi ;;
             gsetting) echo "  • set the $a setting back to $b" ;;
             flathub) echo "  • leave Flathub set up (remove it with: sudo flatpak remote-delete flathub)" ;;
+            greeter_sync) echo "  • remove the rule letting $a sync the login screen's look without a password" ;;
         esac
     done
     [[ -n $pk ]] && echo "  Packages stay installed. Remove them yourself if you like: $pk"
@@ -2217,6 +2280,11 @@ do_uninstall() {
                 as_root systemctl enable "$a" && ok "Re-enabled $a (log in with it after a reboot)" ;;
             enabled) as_root systemctl disable "$a" && ok "Disabled $a" ;;
             kde_blur|kde_rule) undo_kde "$kind" "$a" ;;
+            greeter_sync)
+                if command -v noctalia-greeter >/dev/null; then
+                    as_root noctalia-greeter passwordless-sync disable "$a" >/dev/null 2>&1 \
+                        && ok "Removed the greeter sync rule for $a" || warn "Couldn't remove it: sudo noctalia-greeter passwordless-sync disable $a"
+                fi ;;
             userdir) rm -rf -- "$a" && ok "Removed $a" ;;
             sysrestore)
                 if [[ $b == - ]]; then as_root rm -f "$a" && ok "Removed $a"
@@ -2983,6 +3051,7 @@ run_steps() {
         else
             warn "Greeter setup helper failed; run: sudo noctalia-greeter-apply-appearance --setup-system"
         fi
+        greeter_match_theme "$guser"
 
         progress 95 dm "Enabling the login screen…"
         if [[ -n $CURRENT_DM && $SWITCH_DM -eq 1 ]]; then

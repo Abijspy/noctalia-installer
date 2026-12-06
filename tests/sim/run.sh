@@ -14,7 +14,7 @@ BIN="$(mktemp -d)"; LOGF="$(mktemp)"; chmod 777 "$BIN"; chmod 666 "$LOGF"
 install -m 755 "$HERE/stub" "$BIN/stub"
 for t in pacman dnf zypper apt-get apt-cache dpkg xbps-install xbps-query apk emerge emaint eselect portageq eopkg \
          flatpak curl wget git makepkg systemctl systemd-tmpfiles niri sway scroll mango noctalia \
-         noctalia-greeter-session noctalia-greeter-apply-appearance dbus-run-session gsettings xdg-user-dirs-update; do
+         noctalia-greeter noctalia-greeter-session noctalia-greeter-apply-appearance dbus-run-session gsettings xdg-user-dirs-update; do
     ln -sf "$BIN/stub" "$BIN/$t"
 done
 export STUB_BIN="$BIN" STUB_LOG="$LOGF" STUB_REPO="$HERE/repo.txt"
@@ -37,6 +37,7 @@ reset() {
     rm -f "$BIN/paru" "$BIN/yay" /etc/modprobe.d/90-noctalia-nvidia.conf \
           /etc/nvidia/nvidia-application-profiles-rc.d/50-noctalia-niri-vram.json \
           /etc/systemd/logind.conf.d/10-noctalia-lid.conf
+    rm -rf /var/lib/noctalia-greeter
     mkdir -p /etc/greetd
     printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "agreety --cmd /bin/sh"\nuser = "_greetd"\n' > /etc/greetd/config.toml
     : > "$LOGF"
@@ -85,6 +86,14 @@ check "configs pass the Umbriel/Noctalia TOML parse" python3 -c "import tomllib,
     "$TH/.config/umbriel/config.toml" "$TH/.config/noctalia/40-theme.toml"
 check "terminal applied" grep -q 'kitty' "$TH/.config/hypr/hyprland.lua"
 check "greetd points at the greeter" grep -q 'noctalia-greeter-session' /etc/greetd/config.toml
+G=/var/lib/noctalia-greeter
+check "greeter gets the same theme" grep -qx 'scheme = "Tokyo-Night"' $G/sync.toml
+check "greeter keeps its own sync state" grep -qx 'last = "niri"' $G/sync.toml
+check "greeter gets the wallpaper" cmp -s $G/wallpaper-installer.jpg "$REPO/configs/wallpapers/noctalia-$(grep -o 'noctalia-[a-z]*\.jpg' "$TH/.config/noctalia/30-wallpaper.toml" | sed 's/noctalia-//;s/\.jpg//').jpg"
+check "greeter sync.toml parses" python3 -c "import tomllib,sys;d=tomllib.load(open(sys.argv[1],'rb'));assert d['appearance']['wallpaper']['path'].endswith('wallpaper-installer.jpg')" $G/sync.toml
+check "greeter files owned by its user" test "$(stat -c %U $G/sync.toml $G/wallpaper-installer.jpg | sort -u)" = _greetd
+check "passwordless greeter sync enabled" called '[noctalia-greeter] passwordless-sync enable tester'
+check "Noctalia auto-syncs the greeter" python3 -c "import tomllib,sys;assert tomllib.load(open(sys.argv[1],'rb'))['shell']['greeter_sync']['auto_sync']" "$TH/.config/noctalia/10-installer.toml"
 check "NetworkManager enabled" called '[systemctl] enable NetworkManager.service'
 check "bluetooth enabled" called '[systemctl] enable bluetooth.service'
 check "power profiles enabled" called '[systemctl] enable power-profiles-daemon.service'
@@ -104,6 +113,9 @@ check "app theme files removed" test ! -e "$TH/.config/qt6ct/qt6ct.conf"
 check "gsettings set back" called "[gsettings] set org.gnome.desktop.interface color-scheme 'stub-old'"
 check "wallpapers removed" test ! -e "$TH/Pictures/Wallpapers/noctalia-moonrise.jpg"
 check "greetd config restored" grep -q 'agreety' /etc/greetd/config.toml
+check "greeter sync state restored" bash -c "! grep -q scheme /var/lib/noctalia-greeter/sync.toml && grep -q 'last = \"niri\"' /var/lib/noctalia-greeter/sync.toml"
+check "greeter wallpaper removed" test ! -e /var/lib/noctalia-greeter/wallpaper-installer.jpg
+check "passwordless greeter sync removed" called '[noctalia-greeter] passwordless-sync disable tester'
 check "NVIDIA files removed" test ! -e /etc/modprobe.d/90-noctalia-nvidia.conf
 check "lid file removed" test ! -e /etc/systemd/logind.conf.d/10-noctalia-lid.conf
 check "services disabled" called '[systemctl] disable bluetooth.service'
@@ -138,6 +150,15 @@ check "no qt6ct in niri" bash -c "! grep -q QT_QPA_PLATFORMTHEME '$TH/.config/ni
 check "sway env is empty" grep -qx 'set \$env env' "$TH/.config/sway/config"
 check "no display blocks" bash -c "! grep -q '^output ' '$TH/.config/niri/config.kdl'"
 check "templates without gtk/qt" bash -c "! grep -q gtk3 '$TH/.config/noctalia/40-theme.toml'"
+run arch --uninstall --yes
+
+echo "== Wallpaper theme, older greeter without passwordless sync"
+reset
+STUB_NO_PWLESS=1 run arch --yes --no-tui --compositors=niri --theme=wallpaper --no-services
+check "finishes" grep -q 'Done\|ready' <<< "$OUT"
+check "greeter starts on Noctalia's palette" grep -qx 'scheme = "Noctalia"' /var/lib/noctalia-greeter/sync.toml
+check "says how to sync by hand" grep -q 'Sync Greeter' <<< "$OUT"
+check "no auto_sync without passwordless sync" bash -c "! grep -q greeter_sync '$TH/.config/noctalia/10-installer.toml'"
 run arch --uninstall --yes
 
 echo "== A failing AUR helper build doesn't stop the install"
