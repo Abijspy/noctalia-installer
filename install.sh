@@ -210,11 +210,6 @@ done
 
 has_comp()      { local c; for c in "${COMPS[@]}"; do [[ $c == "$1" ]] && return 0; done; return 1; }
 needs_aur()     { local c; for c in "${COMPS[@]}"; do [[ -n $(comp_aur_pkgs "$c") ]] && return 0; done; return 1; }
-aur_build_names() {  # compositors and Luciole: everything built from the AUR
-    local n; n="$(aur_comp_names)"
-    if fm_aur; then n="${n:+$n/}Luciole"; fi
-    echo "$n"
-}
 aur_comp_names() { local c n=(); for c in "${COMPS[@]}"; do [[ -n $(comp_aur_pkgs "$c") ]] && n+=("$(comp_field "$c" 2)"); done; local IFS=/; echo "${n[*]}"; }
 comp_names()    { local c n=(); for c in "${COMPS[@]}"; do n+=("$(comp_field "$c" 2)"); done; local IFS=,; echo "${n[*]}" | sed 's/,/, /g'; }
 # Lid lock is wired up only in configs that can bind the lid switch.
@@ -242,7 +237,7 @@ browser_field() {  # browser_field ID FIELD_NUMBER
 # ---------- file managers ----------
 # id | name | description | kind (gui/tui) | package names to try | Gentoo atom | command
 FM_TABLE=(
-    "luciole|Luciole|Noctalia's own · native Wayland · from the AUR|gui|luciole-git|-|luciole"
+    "luciole|Luciole|Noctalia's own · native Wayland|gui|luciole luciole-nightly||luciole"
     "nautilus|Nautilus|GNOME Files|gui|nautilus|gnome-base/nautilus|nautilus"
     "dolphin|Dolphin|KDE · tabs and split view|gui|dolphin|kde-apps/dolphin|dolphin"
     "thunar|Thunar|Xfce · lightweight|gui|thunar Thunar|xfce-base/thunar|thunar"
@@ -284,28 +279,23 @@ fm_scan() {  # look up every file manager's package once
     local row id cands c
     for row in "${FM_TABLE[@]}"; do
         id=${row%%|*}
-        [[ $id == luciole ]] && continue   # AUR: see fm_luciole
         if [[ $FAMILY == gentoo ]]; then cands="$(fm_field "$id" 6)"; else cands="$(fm_field "$id" 5)"; fi
         FM_PKG[$id]=""
         if [[ $CONFIGS_ONLY -eq 1 ]]; then FM_PKG[$id]=${cands%% *}; continue; fi
-        for c in $cands; do pm_has "$c" && { FM_PKG[$id]=$c; break; }; done
+        for c in $cands; do pkg_ok "$c" && { FM_PKG[$id]=$c; break; }; done
     done
     true   # a missing last candidate must not end the script under set -e
 }
-# Luciole (Noctalia's file manager) is packaged in the AUR only, as
-# luciole-git: available on Arch whenever an AUR helper is chosen.
-helper_choice() { if [[ $AUR_HELPER == auto ]]; then default_helper; else echo "$AUR_HELPER"; fi; }
-fm_luciole() {
-    FM_PKG[luciole]=""
-    [[ $FAMILY == arch && $CONFIGS_ONLY -eq 0 && $(helper_choice) != none ]] && FM_PKG[luciole]=luciole-git
-    true
-}
+# Luciole, Noctalia's file manager, is the default wherever its stable
+# package exists (Arch extra, and Noctalia's repositories for Debian/Ubuntu,
+# openSUSE and Void). Fedora only has nightly builds (Terra): offered, not
+# picked by default.
 fm_resolve() {  # turn FM_APP=auto into Luciole or Nautilus
     [[ $FM_APP == auto ]] || return 0
-    fm_luciole
-    if [[ -n ${FM_PKG[luciole]} ]]; then FM_APP=luciole; else FM_APP=nautilus; fi
+    fm_scan
+    if [[ ${FM_PKG[luciole]} == luciole ]]; then FM_APP=luciole; else FM_APP=nautilus; fi
 }
-fm_aur() { [[ $INSTALL_APPS -eq 1 && $FM_APP == luciole && $FAMILY == arch ]]; }
+luciole_wanted() { [[ $INSTALL_APPS -eq 1 && $FM_APP == luciole ]]; }
 
 FLATPAK_BIN=/var/lib/flatpak/exports/bin
 BROWSER_CMD=""   # what Mod+B runs; set once the browser is installed
@@ -315,7 +305,7 @@ for h in paru yay; do command -v "$h" >/dev/null && { EXISTING_HELPER=$h; break;
 default_helper() {
     [[ $FAMILY == arch ]] || { echo none; return; }
     if [[ -n $EXISTING_HELPER ]]; then echo "$EXISTING_HELPER"
-    elif needs_aur || [[ $INSTALL_APPS -eq 1 && ( $FM_APP == auto || $FM_APP == luciole ) ]]; then echo paru   # Luciole is in the AUR
+    elif needs_aur; then echo paru
     else echo none; fi
 }
 
@@ -509,9 +499,9 @@ comp_aur_pkgs() { [[ $FAMILY == arch ]] && comp_field "$1" 4; true; }
 # be looked up before the install starts.
 from_added_repo() {
     case "$FAMILY:$1" in
-        debian:noctalia|debian:noctalia-greeter|debian:umbriel|debian:xdg-desktop-portal-umbriel) return 0 ;;
-        fedora:noctalia-greeter|fedora:umbriel-nightly|opensuse:umbriel-git) return 0 ;;
-        void:noctalia|alpine:noctalia|chimera:noctalia|gentoo:gui-apps/noctalia) return 0 ;;
+        debian:noctalia|debian:noctalia-greeter|debian:umbriel|debian:xdg-desktop-portal-umbriel|debian:luciole) return 0 ;;
+        fedora:noctalia-greeter|fedora:umbriel-nightly|fedora:luciole-nightly|opensuse:umbriel-git|opensuse:luciole) return 0 ;;
+        void:noctalia|void:luciole|alpine:noctalia|chimera:noctalia|gentoo:gui-apps/noctalia) return 0 ;;
     esac
     return 1
 }
@@ -598,13 +588,13 @@ setup_repos() {
             fi
             ok "Added Noctalia's APT repository ($DEB_SUITE)" ;;
         fedora)
-            if [[ $INSTALL_GREETER -eq 1 ]] || has_comp umbriel; then
-                # Terra carries noctalia-greeter and Umbriel for Fedora.
+            if [[ $INSTALL_GREETER -eq 1 ]] || has_comp umbriel || luciole_wanted; then
+                # Terra carries noctalia-greeter, Umbriel and Luciole (nightly) for Fedora.
                 as_root dnf install -y --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/terra$releasever' terra-release
                 ok "Added the Terra repository"
             fi ;;
         opensuse)
-            if has_comp umbriel; then
+            if has_comp umbriel || luciole_wanted; then
                 as_root zypper -n addrepo --refresh --name 'Noctalia Project' \
                     "https://download.opensuse.org/repositories/home:neifua:Noctalia/openSUSE_${SUSE_FLAVOR}/home:neifua:Noctalia.repo" || true
                 ok "Added the Noctalia OBS repository"
@@ -1294,7 +1284,7 @@ p_aur() {
     [[ $FAMILY == arch ]] || { AUR_HELPER=none; return 3; }
     local sub opts=() cur errmsg=""
     if needs_aur; then sub="$(aur_comp_names) is only in the AUR, so it needs a helper."
-    else sub="Luciole, Noctalia's file manager, and AUR browsers use it. Without one: Nautilus, Flathub."; fi
+    else sub="Optional. AUR browsers use it; without one they come from Flathub."; fi
     [[ -n $EXISTING_HELPER ]] && opts+=("Use installed $EXISTING_HELPER|already on this system|$EXISTING_HELPER")
     [[ $EXISTING_HELPER != paru ]] && opts+=("paru|fast · written in Rust|paru")
     [[ $EXISTING_HELPER != yay ]] && opts+=("yay|popular · written in Go|yay")
@@ -1330,13 +1320,12 @@ p_fm() {
     if [[ ${FM_SCANNED:-0} -eq 0 && $CONFIGS_ONLY -eq 0 ]]; then
         screen "Apps" "File manager" "Checking which file managers $FAMILY_LABEL packages…"
     fi
-    fm_scan; fm_luciole; fm_resolve
+    fm_scan; fm_resolve
     local opts=() row id name desc
     for row in "${FM_TABLE[@]}"; do
         IFS='|' read -r id name desc _ <<< "$row"
         if [[ -n ${FM_PKG[$id]} ]]; then opts+=("$name|$desc|$id|0")
-        elif [[ $id == luciole && $FAMILY == arch ]]; then opts+=("$name|needs an AUR helper (go back to pick one)|$id|1")
-        elif [[ $id == luciole ]]; then opts+=("$name|AUR only (Arch); see github.com/noctalia-dev/luciole|$id|1")
+        elif [[ $id == luciole ]]; then opts+=("$name|not packaged for $FAMILY_LABEL|$id|1")
         else opts+=("$name|not in your repositories|$id|1"); fi
     done
     opts+=("None|leave Mod+E unbound|none|0")
@@ -1630,11 +1619,7 @@ plain_decisions() {
     [[ $AUR_HELPER == auto ]] && AUR_HELPER="$(default_helper)"
     fm_resolve
     if [[ $INSTALL_APPS -eq 1 && $FM_APP != none && $CONFIGS_ONLY -eq 0 ]]; then
-        fm_scan; fm_luciole
-        if [[ $FM_APP == luciole && -z ${FM_PKG[luciole]} ]]; then
-            [[ $FAMILY == arch ]] && die "Luciole comes from the AUR: use --aur-helper=paru or yay, or pick another --file-manager."
-            die "Luciole is only packaged in the AUR (Arch); pick another --file-manager."
-        fi
+        fm_scan
         [[ -n ${FM_PKG[$FM_APP]} ]] || die "$(fm_field "$FM_APP" 2) isn't in your repositories on $FAMILY_LABEL; pick another --file-manager."
     fi
     if [[ $AUR_HELPER == none ]] && needs_aur; then die "$(aur_comp_names) is only in the AUR: use --aur-helper=paru or yay."; fi
@@ -1673,10 +1658,10 @@ collect_packages() {
     for g in portal-gtk keyring audio media fonts; do addp PK_OPTIONAL "$(pkgs "$g")"; done
     addp PK_ESSENTIAL "$(pkgs "$TERM_APP")"   # always: Mod+Return is your way in
     fm_resolve
-    if fm_aur; then
-        PK_OPTIONAL+=(gvfs xdg-terminal-exec ffmpegthumbnailer)   # Luciole's trash, terminal action, thumbnails
-    elif [[ $INSTALL_APPS -eq 1 && $FM_APP != none ]]; then
+    if [[ $INSTALL_APPS -eq 1 && $FM_APP != none ]]; then
         fm_scan; [[ -n ${FM_PKG[$FM_APP]} ]] && PK_OPTIONAL+=("${FM_PKG[$FM_APP]}")
+        # Luciole's trash and remote folders (GVfs), "open terminal here", video thumbnails
+        if luciole_wanted; then PK_OPTIONAL+=(gvfs xdg-terminal-exec ffmpegthumbnailer); fi
     fi
     [[ $INSTALL_GREETER -eq 1 ]] && addp PK_ESSENTIAL "$(pkgs greeter)"
     if [[ $INSTALL_GREETER -eq 1 || $POLKIT_AGENT -eq 1 ]]; then addp PK_OPTIONAL "$(pkgs polkit)"; fi
@@ -1776,7 +1761,7 @@ build_install_steps() {
         INSTALL_STEPS+=("pkgs|Install packages")
     fi
     [[ $AUR_HELPER != none && $AUR_HELPER != "$EXISTING_HELPER" ]] && INSTALL_STEPS+=("helper|Install $AUR_HELPER")
-    if needs_aur || fm_aur; then INSTALL_STEPS+=("aur|Build $(aur_build_names) from the AUR"); fi
+    needs_aur && INSTALL_STEPS+=("aur|Build $(aur_comp_names) from the AUR")
     if [[ $INSTALL_APPS -eq 1 && $BROWSER_APP != none && $CONFIGS_ONLY -eq 0 ]]; then
         INSTALL_STEPS+=("browser|Install $(browser_field "$BROWSER_APP" 2) ($(browser_source "$BROWSER_APP"))")
     fi
@@ -2065,9 +2050,8 @@ print_plan() {
         echo "  • install if available: ${PK_OPTIONAL[*]}"
         (( ${#PK_BACKPORTS[@]} )) && echo "  • install from trixie-backports: ${PK_BACKPORTS[*]}"
         [[ $AUR_HELPER != none && $AUR_HELPER != "$EXISTING_HELPER" ]] && echo "  • build $AUR_HELPER from the AUR"
-        if needs_aur || fm_aur; then
+        if needs_aur; then
             local c a=(); for c in "${COMPS[@]}"; do read -ra _t <<< "$(comp_aur_pkgs "$c")"; a+=("${_t[@]}"); done
-            fm_aur && a+=(luciole-git)
             echo "  • build from the AUR: ${a[*]}"
         fi
         if [[ $INSTALL_APPS -eq 1 && $BROWSER_APP != none ]]; then
@@ -2785,13 +2769,12 @@ run_steps() {
             run_long 56 62 helper "Building $AUR_HELPER from the AUR…" install_aur_helper \
                 || { aur_sudo_close; die "Installing $AUR_HELPER failed — see $LOG"; }
         fi
-        if needs_aur || fm_aur; then
+        if needs_aur; then
             local aurp=()
             for c in "${COMPS[@]}"; do
                 # shellcheck disable=SC2207
                 aurp+=($(comp_aur_pkgs "$c"))
             done
-            fm_aur && aurp+=(luciole-git)
             run_long 62 72 aur "Building ${aurp[*]} from the AUR (this can take a while)…" aur_install "${aurp[@]}" \
                 || { aur_sudo_close; die "AUR build failed — see $LOG"; }
             ok "Built ${aurp[*]}"

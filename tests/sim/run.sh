@@ -112,7 +112,8 @@ reset
 mkdir -p "$TH/.config/niri"; echo "// MINE" > "$TH/.config/niri/config.kdl"; chown -R tester: "$TH/.config"
 run arch --yes --no-tui --compositors=niri --no-greeter --no-services
 check "installed over it" grep -q 'noctalia' "$TH/.config/niri/config.kdl"
-check "Luciole is the default file manager on Arch" called 'luciole-git'
+check "Luciole is the default file manager on Arch" grep -qE '^\[pacman\] -Syu .* luciole( |$)' "$LOGF"
+check "Luciole comes from the repositories, not the AUR" bash -c "! grep -q luciole-git '$LOGF'"
 check "Noctalia's owl is the profile picture" cmp -s "$TH/.face" "$REPO/configs/avatar/noctalia.png"
 check "Mod+E opens Luciole" grep -q 'spawn "luciole"' "$TH/.config/niri/config.kdl"
 check "Luciole is the file picker on niri" grep -q '^org.freedesktop.impl.portal.FileChooser=luciole;gnome;gtk;' "$TH/.config/xdg-desktop-portal/niri-portals.conf"
@@ -172,7 +173,8 @@ for os in fedora tumbleweed trixie resolute alpine chimera gentoo solus void nix
     run "$os" --yes --no-tui "${extra[@]}"
     check "$os: no errors" no_errors
     check "$os: niri config" test -s "$TH/.config/niri/config.kdl"
-    [[ $os == fedora ]] && check "fedora: Nautilus (Luciole is AUR only)" grep -q 'spawn "nautilus"' "$TH/.config/niri/config.kdl"
+    [[ $os == fedora ]] && check "fedora: Nautilus (Luciole only has nightly builds)" grep -q 'spawn "nautilus"' "$TH/.config/niri/config.kdl"
+    [[ $os == trixie || $os == tumbleweed ]] && check "$os: Luciole from Noctalia's repository" grep -q 'spawn "luciole"' "$TH/.config/niri/config.kdl"
 done
 
 [[ $FAKE_PORTAGE -eq 1 ]] && rm -rf /var/db/repos
