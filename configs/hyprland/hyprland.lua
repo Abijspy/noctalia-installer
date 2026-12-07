@@ -104,6 +104,10 @@ hl.window_rule({ name = "float-calculator", match = { class = "^org\\.gnome\\.Ca
 hl.window_rule({ name = "float-pavucontrol", match = { class = "^(org\\.pulseaudio\\.)?pavucontrol$" }, float = true })
 hl.window_rule({ name = "float-nm-editor", match = { class = "^nm-connection-editor$" }, float = true })
 
+-- The file manager you picked is slightly see-through so the blur shows
+-- (your terminal does this itself: the installer sets its background opacity).
+hl.window_rule({ name = "see-through-file-manager", match = { class = "@FM_APP_ID@" }, opacity = "0.9 0.9" })
+
 -- ---------------------------------------------------------------------
 -- Noctalia layers: no Hyprland animation, blur everywhere
 -- ---------------------------------------------------------------------
@@ -151,6 +155,7 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 
 -- Apps
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("alacritty"))
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("alacritty"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("nautilus"))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("firefox"))
 

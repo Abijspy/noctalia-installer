@@ -38,6 +38,7 @@
 #    --no-user-dirs                   # don't create Documents, Downloads, Music, …
 #    --flathub                        # install Flatpak and add Flathub
 #    --no-avatar                      # don't use Noctalia's owl as your profile picture
+#    --no-see-through                 # keep the terminal and file manager opaque (no blur behind them)
 #    --dt-wallpapers                  # also download Derek Taylor's wallpaper collection (large)
 #    --scale=auto|1|1.25|1.5|1.75|2|none
 #                                     # display scale (auto: per display, from its size); none: don't touch displays
@@ -94,6 +95,7 @@ FONTS=1
 USER_DIRS=1
 FLATHUB=0
 AVATAR=1
+SEE_THROUGH=1   # terminal and file manager slightly see-through, so the blur behind them shows
 DT_WALLS=0
 SCALE="auto"
 KB_VARIANT=""
@@ -126,6 +128,7 @@ for arg in "$@"; do
         --no-user-dirs)    USER_DIRS=0 ;;
         --flathub)         FLATHUB=1 ;;
         --no-avatar)       AVATAR=0 ;;
+        --no-see-through)  SEE_THROUGH=0 ;;
         --dt-wallpapers)   DT_WALLS=1 ;;
         --scale=*)         SCALE="${arg#*=}" ;;
         --variant=*)       KB_VARIANT="${arg#*=}" ;;
@@ -298,6 +301,19 @@ fm_resolve() {  # turn FM_APP=auto into Luciole or Nautilus
     fm_scan
     if [[ ${FM_PKG[luciole]} == luciole ]]; then FM_APP=luciole; else FM_APP=nautilus; fi
 }
+# Wayland app IDs of the GUI file managers, for the see-through window rule.
+# Luciole and the terminals set their own background opacity instead (text stays crisp).
+fm_app_id() {
+    case $FM_APP in
+        nautilus) echo "^(org.gnome.Nautilus)$" ;;     dolphin) echo "^(org.kde.dolphin)$" ;;
+        thunar) echo "^(thunar|Thunar)$" ;;            nemo) echo "^(nemo|Nemo)$" ;;
+        caja) echo "^(caja|Caja)$" ;;                  pcmanfm) echo "^(pcmanfm)$" ;;
+        pcmanfm-qt) echo "^(pcmanfm-qt)$" ;;           cosmic-files) echo "^(com.system76.CosmicFiles)$" ;;
+        krusader) echo "^(org.kde.krusader)$" ;;       doublecmd) echo "^(doublecmd|DoubleCmd)$" ;;
+    esac
+}
+# Blur shows only where a compositor blurs behind windows (KDE: when the app asks).
+blur_comp() { has_comp niri || has_comp hyprland || has_comp mango || has_comp umbriel || has_comp kde; }
 luciole_wanted() { [[ $INSTALL_APPS -eq 1 && $FM_APP == luciole ]]; }
 
 FLATPAK_BIN=/var/lib/flatpak/exports/bin
@@ -1381,6 +1397,7 @@ p_theme() {
 p_look() {
     local opts=(
         "App theme|dark GTK and Qt apps in the theme's colours · icons · cursor|apptheme"
+        "Blur behind apps|see-through terminal and file manager · frosted glass|see"
         "Fonts|Inter for the interface · JetBrains Mono Nerd Font|fonts"
         "Folders|Documents, Downloads, Music, Pictures, Videos…|dirs"
         "Profile picture|Noctalia's owl · keeps a picture you already have|avatar"
@@ -1388,6 +1405,7 @@ p_look() {
     ) ticked=""
     [[ $CONFIGS_ONLY -eq 0 ]] && opts+=("Flathub|Flatpak apps from flathub.org|flathub")
     [[ $DARK_APPS -eq 1 ]] && ticked+="apptheme "
+    [[ $SEE_THROUGH -eq 1 ]] && ticked+="see "
     [[ $FONTS -eq 1 ]] && ticked+="fonts "
     [[ $USER_DIRS -eq 1 ]] && ticked+="dirs "
     [[ $AVATAR -eq 1 ]] && ticked+="avatar "
@@ -1396,10 +1414,10 @@ p_look() {
     screen "Extras" "Finishing touches" "So apps match the desktop from the first login."
     nav_footer "space" "toggle" "enter" "continue"
     checklist 9 "$ticked" 0 "${opts[@]}" || return 2
-    DARK_APPS=0; FONTS=0; USER_DIRS=0; FLATHUB=0; AVATAR=0; DT_WALLS=0
+    DARK_APPS=0; FONTS=0; USER_DIRS=0; FLATHUB=0; AVATAR=0; DT_WALLS=0; SEE_THROUGH=0
     local v
     for v in $ANSWER; do
-        case $v in apptheme) DARK_APPS=1 ;; fonts) FONTS=1 ;; dirs) USER_DIRS=1 ;; flathub) FLATHUB=1 ;; avatar) AVATAR=1 ;; dtwalls) DT_WALLS=1 ;; esac
+        case $v in apptheme) DARK_APPS=1 ;; see) SEE_THROUGH=1 ;; fonts) FONTS=1 ;; dirs) USER_DIRS=1 ;; flathub) FLATHUB=1 ;; avatar) AVATAR=1 ;; dtwalls) DT_WALLS=1 ;; esac
     done
 }
 switch_label() {
@@ -1890,6 +1908,38 @@ fetch_into() {  # fetch_into URL DIR — download a .tar.xz release into DIR (as
 }
 theme_dirs_exist() { local d; for d in /usr/share/themes "$TARGET_HOME/.local/share/themes" "$TARGET_HOME/.themes"; do [[ -d $d/$1 ]] && return 0; done; return 1; }
 
+# The terminal (and Luciole) get a slightly see-through background of their
+# own, so the compositor's blur shows behind them while text stays sharp.
+# Only for a config that doesn't exist yet: yours is never edited. Noctalia's
+# colour templates then add their include to it.
+see_through_apps() {
+    [[ $SEE_THROUGH -eq 1 ]] || return 0
+    if ! blur_comp; then
+        ok "Terminal and file manager stay opaque: Sway, Scroll and Labwc don't blur behind windows"; return 0
+    fi
+    local dest body name
+    case $TERM_APP in
+        alacritty) dest=alacritty/alacritty.toml; body=$'[window]\nopacity = 0.85\nblur = true' ;;
+        kitty)     dest=kitty/kitty.conf;         body=$'background_opacity 0.85\nbackground_blur 1' ;;
+        foot)      dest=foot/foot.ini;            body=$'[colors-dark]\nalpha=0.85' ;;
+        ghostty)   dest=ghostty/config;           body=$'background-opacity = 0.85\nbackground-blur = true' ;;
+        wezterm)   dest=wezterm/wezterm.lua
+                   body=$'local wezterm = require("wezterm")\nlocal config = wezterm.config_builder()\n\nconfig.window_background_opacity = 0.85\n\nreturn config' ;;
+        *) dest="" ;;
+    esac
+    see_through_file "$dest" "$body" "$TERM_APP"
+    if [[ $INSTALL_APPS -eq 1 && $FM_APP == luciole ]]; then
+        see_through_file luciole/config.toml $'schema_version = 1\n\n[browser]\nbackground_opacity = 0.85' Luciole
+    fi
+}
+see_through_file() {  # see_through_file PATH_IN_CONFIG BODY NAME
+    [[ -n $1 ]] || return 0
+    local f="$CONFIG_HOME/$1" c="#"; [[ $1 == *.lua ]] && c="--"
+    if [[ -s $f ]]; then ok "Kept your $3 config ($f); set its background opacity yourself for blur behind it"; return 0; fi
+    printf '%s Written by noctalia-installer: a see-through background so the blur behind shows.\n%s\n' "$c" "$2" > "$TMP_DIR/see-through"
+    place_user_file "$TMP_DIR/see-through" "$f"
+}
+
 apply_look() {
     local data="$TARGET_HOME/.local/share"
     mk_user_dir "$TARGET_HOME/.local" "$data"
@@ -2177,6 +2227,9 @@ print_plan() {
     [[ $USER_DIRS -eq 1 ]] && echo "  • create Documents, Downloads, Music, Pictures, Videos…"
     [[ $DT_WALLS -eq 1 ]] && echo "  • download Derek Taylor's wallpaper collection into $home/Pictures/Wallpapers/dt-wallpapers (large)"
     [[ $AVATAR -eq 1 ]] && echo "  • use Noctalia's owl as the profile picture, unless one is already set (~/.face and AccountsService)"
+    if [[ $SEE_THROUGH -eq 1 ]] && blur_comp; then
+        echo "  • blur behind the terminal and file manager: see-through background for $TERM_APP$([[ $INSTALL_APPS -eq 1 && $FM_APP == luciole ]] && echo " and Luciole") (only if it has no config yet)$([[ -n $(fm_app_id) ]] && echo ", 90% opacity rule for $(fm_field "$FM_APP" 2)")"
+    fi
     if [[ $INSTALL_APPS -eq 1 && $FM_APP == luciole ]]; then
         local pc pn; for pc in "${COMPS[@]}"; do pn="$(portal_desktop "$pc")"
             [[ -n $pn ]] && echo "  • make Luciole the Open/Save file picker on $(comp_field "$pc" 2) ($CONFIG_HOME/xdg-desktop-portal/$pn-portals.conf)"
@@ -2464,6 +2517,10 @@ apply_apps() {  # apply_apps FILE STYLE
             sed -i "s|\b$def\b|$app|g" "$f"
         fi
     done
+    local id=""
+    [[ $SEE_THROUGH -eq 1 && $FM_APP != none ]] && id="$(fm_app_id)"
+    if [[ -n $id ]]; then sed -i "s#@FM_APP_ID@#$id#; s#  \# @fm\$##" "$f"
+    else sed -i '/see-through so the blur shows\|your terminal does this itself\|@FM_APP_ID@\|# @fm$/d' "$f"; fi
 }
 
 place_user_file() {  # place_user_file SRC DEST — back up, then install for the user
@@ -3073,6 +3130,7 @@ run_steps() {
     fi
     progress 96 look "Theming apps, fonts and folders…"
     apply_look
+    see_through_apps
     if [[ $DT_WALLS -eq 1 ]]; then
         run_long 96 97 dtwalls "Downloading DT's wallpaper collection (large, this can take a while)…" install_dt_walls
     fi

@@ -99,6 +99,12 @@ default_maximize = false
 match.app_id = "^(org.gnome.Calculator|org.pulseaudio.pavucontrol|pavucontrol|nm-connection-editor)$"
 default_floating = true
 
+# The file manager you picked is slightly see-through so the blur shows
+# (your terminal does this itself: the installer sets its background opacity).
+[[window_rule]]  # @fm
+match.app_id = "@FM_APP_ID@"
+opacity = 0.9  # @fm
+
 [[window_rule]]
 match.app_id = "^dev.noctalia.UmbrielSharePicker$"
 default_floating = true
@@ -135,6 +141,7 @@ blur_optimized = false
 
 # Apps
 "Mod+Return" = "spawn alacritty"
+"Mod+T" = "spawn alacritty"
 "Mod+E" = "spawn nautilus"
 "Mod+B" = "spawn firefox"
 

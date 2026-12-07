@@ -185,6 +185,10 @@ layer-rule {
     }
 }
 
+// The file manager you picked is slightly see-through so the blur shows
+// (your terminal does this itself: the installer sets its background opacity).
+window-rule { match app-id=r#"@FM_APP_ID@"#; opacity 0.9; }
+
 // Global blur tuning.
 blur {
     passes 3        // more passes = stronger blur
@@ -232,6 +236,7 @@ binds {
 
     // ---- Apps ----
     Mod+Return hotkey-overlay-title="Terminal"     { spawn "alacritty"; }
+    Mod+T      hotkey-overlay-title=null           { spawn "alacritty"; }
     Mod+E      hotkey-overlay-title="File manager" { spawn "nautilus"; }
     Mod+B      hotkey-overlay-title="Browser"      { spawn "firefox"; }
 

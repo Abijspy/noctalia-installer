@@ -97,6 +97,7 @@ bindsym --locked XF86AudioPrev exec playerctl previous
 
 # Apps
 bindsym $mod+Return exec $env alacritty
+bindsym $mod+t exec $env alacritty
 bindsym $mod+e exec $env nautilus
 bindsym $mod+b exec $env firefox
 

@@ -85,6 +85,15 @@ check "dark preference set" called "[gsettings] set org.gnome.desktop.interface 
 check "configs pass the Umbriel/Noctalia TOML parse" python3 -c "import tomllib,sys;[tomllib.load(open(f,'rb')) for f in sys.argv[1:]]" \
     "$TH/.config/umbriel/config.toml" "$TH/.config/noctalia/40-theme.toml"
 check "terminal applied" grep -q 'kitty' "$TH/.config/hypr/hyprland.lua"
+check "Super+T opens the terminal (niri)" grep -q 'Mod+T .*spawn "kitty"' "$TH/.config/niri/config.kdl"
+check "Super+T opens the terminal (sway)" grep -q 'bindsym $mod+t exec $env kitty' "$TH/.config/sway/config"
+check "Super+T opens the terminal (labwc)" grep -q 'key="W-t".*kitty' "$TH/.config/labwc/rc.xml"
+check "kitty gets a see-through background" grep -q '^background_opacity 0.85' "$TH/.config/kitty/kitty.conf"
+check "niri: see-through file manager" grep -qF 'match app-id=r#"^(thunar|Thunar)$"#; opacity 0.9;' "$TH/.config/niri/config.kdl"
+check "hyprland: see-through file manager" grep -qF 'class = "^(thunar|Thunar)$" }, opacity = "0.9 0.9"' "$TH/.config/hypr/hyprland.lua"
+check "mango: see-through file manager" grep -qF 'focused_opacity:0.9,unfocused_opacity:0.9,app_id:^(thunar|Thunar)$' "$TH/.config/mango/config.conf"
+check "umbriel: see-through file manager" python3 -c "import tomllib,sys;r=tomllib.load(open(sys.argv[1],'rb'))['window_rule'];assert any(x.get('match',{}).get('app_id')=='^(thunar|Thunar)\$' and x.get('opacity')==0.9 for x in r)" "$TH/.config/umbriel/config.toml"
+check "no placeholders left" bash -c "! grep -rq '@FM_APP_ID@\|# @fm' '$TH/.config'"
 check "greetd points at the greeter" grep -q 'noctalia-greeter-session' /etc/greetd/config.toml
 G=/var/lib/noctalia-greeter
 check "greeter gets the same theme" grep -qx 'scheme = "Tokyo-Night"' $G/sync.toml
@@ -150,6 +159,27 @@ check "no qt6ct in niri" bash -c "! grep -q QT_QPA_PLATFORMTHEME '$TH/.config/ni
 check "sway env is empty" grep -qx 'set \$env env' "$TH/.config/sway/config"
 check "no display blocks" bash -c "! grep -q '^output ' '$TH/.config/niri/config.kdl'"
 check "templates without gtk/qt" bash -c "! grep -q gtk3 '$TH/.config/noctalia/40-theme.toml'"
+run arch --uninstall --yes
+
+echo "== Blur behind apps: Luciole, an existing terminal config, and turned off"
+reset
+mkdir -p "$TH/.config/alacritty"; echo '# mine' > "$TH/.config/alacritty/alacritty.toml"; chown -R tester: "$TH/.config"
+run arch --yes --no-tui --compositors=niri,sway --file-manager=luciole --no-greeter --no-services
+check "Luciole gets a see-through background" grep -q '^background_opacity = 0.85' "$TH/.config/luciole/config.toml"
+check "Luciole config is valid TOML" python3 -c "import tomllib,sys;tomllib.load(open(sys.argv[1],'rb'))" "$TH/.config/luciole/config.toml"
+check "your terminal config is kept" test "$(cat "$TH/.config/alacritty/alacritty.toml")" = "# mine"
+check "no window rule for Luciole" bash -c "! grep -q 'see-through\|opacity 0.9' '$TH/.config/niri/config.kdl'"
+run arch --uninstall --yes
+check "Luciole config removed again" test ! -e "$TH/.config/luciole/config.toml"
+reset
+run arch --yes --no-tui --compositors=niri,umbriel --terminal=foot --file-manager=nautilus --no-greeter --no-services --no-see-through
+check "no see-through terminal" test ! -e "$TH/.config/foot/foot.ini"
+check "no file manager opacity rule" bash -c "! grep -rq 'Nautilus.*opacity\|@FM_APP_ID@\|# @fm' '$TH/.config/niri' '$TH/.config/umbriel'"
+check "configs still parse" python3 -c "import tomllib,sys;tomllib.load(open(sys.argv[1],'rb'))" "$TH/.config/umbriel/config.toml"
+run arch --uninstall --yes
+reset
+run arch --yes --no-tui --compositors=sway --terminal=foot --no-greeter --no-services
+check "Sway only: terminal stays opaque" test ! -e "$TH/.config/foot/foot.ini"
 run arch --uninstall --yes
 
 echo "== Wallpaper theme, older greeter without passwordless sync"

@@ -71,7 +71,7 @@ On other distributions, compositors your distribution doesn't package are greyed
    - keep yay or paru if one is already installed, install **paru** or **yay**, or skip it;
    - Scroll and Umbriel are only in the AUR, so they need a helper.
 
-   Then the **colour theme** (see [Themes and app looks](#themes-and-app-looks)) and the **finishing touches**: dark app theme, fonts, standard folders, profile picture, DT's wallpaper collection and Flathub.
+   Then the **colour theme** (see [Themes and app looks](#themes-and-app-looks)) and the **finishing touches**: dark app theme, blur behind apps, fonts, standard folders, profile picture, DT's wallpaper collection and Flathub.
 5. **Apps:**
    - terminal: alacritty, kitty, foot, ghostty or wezterm;
    - file manager: Luciole (the default where its stable package exists), 10 other graphical and 5 terminal file managers, or none (see [File managers](#file-managers));
@@ -134,7 +134,7 @@ Every config starts Noctalia, includes the Noctalia settings from its [composito
 | `Mod+Space` | Noctalia launcher |
 | `Mod+S` | Control center |
 | `Mod+,` (`Mod+Shift+,` on niri) | Noctalia settings |
-| `Mod+Return` / `Mod+E` / `Mod+B` | Terminal / file manager / browser |
+| `Mod+Return` or `Mod+T` / `Mod+E` / `Mod+B` | Terminal / file manager / browser |
 | `Mod+Q` | Close window |
 | `Mod+1`…`9`, `Mod+Shift+1`…`9` | Go to / move to workspace |
 | Volume and brightness keys | Noctalia's volume and brightness controls |
@@ -153,7 +153,7 @@ Every config is built from the niri one, so all compositors share the same look 
 | `Super+S` | Control center |
 | `Super+Shift+,` | Noctalia settings |
 | `Alt+Tab` | Window switcher |
-| `Super+Return` / `Super+E` / `Super+B` | Terminal / file manager / browser |
+| `Super+Return` or `Super+T` / `Super+E` / `Super+B` | Terminal / file manager / browser |
 | `Super+Q` | Close window |
 | `Super+F` / `Super+Shift+F` | Maximize / fullscreen |
 | `Super+V` | Toggle floating |
@@ -321,6 +321,11 @@ With *from your wallpaper*, all of it changes whenever you pick a new wallpaper.
 
 **Folders** (`--no-user-dirs` to skip): `xdg-user-dirs` creates Documents, Downloads, Music, Pictures, Videos and the rest, in your language.
 
+**Blur behind apps** (`--no-see-through` to skip): the terminal and file manager you pick get a slightly see-through background, so the compositor's frosted-glass blur shows behind them.
+- **Terminal** (and Luciole): the installer writes a background opacity of 0.85 into its own config, so text stays sharp. For example `background_opacity 0.85` in `kitty.conf`, or `[window] opacity` in `alacritty.toml`. Alacritty, Kitty and Ghostty also ask KDE Plasma to blur behind them. This only happens when the terminal has no config yet; an existing one is never edited.
+- **Other graphical file managers:** a window rule sets them to 90% opacity in niri, Hyprland, Mango and Umbriel.
+- **Sway, Scroll and Labwc** don't blur behind windows, so on those alone everything stays opaque.
+
 **Profile picture** (`--no-avatar` to skip): Noctalia's owl becomes your avatar in Noctalia's launcher and Control Center and on the Noctalia Greeter login screen. It's set through AccountsService (`/var/lib/AccountsService/icons/<user>`), which Noctalia reads when no `avatar_path` is set, and as `~/.face` for other apps. Without AccountsService, `avatar_path` points at `~/.face`. A picture you already have is kept, and you can change it any time in Noctalia's settings. The image is the Noctalia logo (MIT, © noctalia-dev) on a dark background, in `configs/avatar/noctalia.png`.
 
 **Flathub** (`--flathub`, off by default): installs Flatpak and adds Flathub for the whole system, plus the adw-gtk3 theme for Flatpak apps.
@@ -395,6 +400,7 @@ Packages stay installed; it prints the list so you can remove them yourself. Fil
 | `--no-user-dirs` | Don't create Documents, Downloads, … |
 | `--flathub` | Install Flatpak and add Flathub |
 | `--no-avatar` | Don't use Noctalia's owl as your profile picture |
+| `--no-see-through` | Keep the terminal and file manager opaque (no blur behind them) |
 | `--dt-wallpapers` | Also download Derek Taylor's wallpaper collection (large) into `~/Pictures/Wallpapers/dt-wallpapers` |
 | `--scale=…` | `auto` (per display), `1` `1.25` `1.5` `1.75` `2`, or `none` to leave displays alone |
 | `--variant=…` | Keyboard layout variant(s), comma separated like `--layout`, e.g. `intl` or `intl,` |
