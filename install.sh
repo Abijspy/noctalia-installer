@@ -2700,7 +2700,8 @@ append_outputs() {  # append_outputs FILE STYLE — one block per detected displ
             sway)     printf 'output %s mode %sx%s scale %s\n' "$name" "$w" "$h" "$sc" ;;
             # refresh:1000 picks the mode nearest to 1000 Hz: the highest one
             mango)    printf 'monitor_rule=name:^%s$,width:%s,height:%s,refresh:1000,scale:%s\n' "$name" "$w" "$h" "$sc" ;;
-            umbriel)  printf '\n[output.%s]\nmode = "%sx%s@1000"\nscale = %s\n' "$name" "$w" "$h" "$sc" ;;
+            # Umbriel tries any mode it's given as a custom mode, so name the real refresh rate
+            umbriel)  printf '\n[output.%s]\nmode = "%sx%s%s"\nscale = %s\n' "$name" "$w" "$h" "${hz:+@$hz}" "$sc" ;;
             # separate calls: a refresh wlr-randr can't match mustn't cost the scale
             labwc)    [[ -n $hz ]] && printf 'wlr-randr --output %s --mode %sx%s@%sHz >/dev/null 2>&1\n' "$name" "$w" "$h" "$hz"
                       printf 'wlr-randr --output %s --scale %s >/dev/null 2>&1\n' "$name" "$sc" ;;

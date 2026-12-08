@@ -30,6 +30,12 @@ compositor_blur = true
 # Rounded capsule behind each widget.
 capsule = true
 
+# Panels (launcher, control center, calendar…) are see-through glass, so
+# the compositor's blur shows behind them too. Noctalia's default, "solid",
+# hides the blur completely. Also "soft" (lightly see-through).
+[shell.panel]
+transparency_mode = "glass"
+
 # ---------------------------------------------------------------------
 # Widgets  (ids: https://docs.noctalia.dev/noctalia/bar/widgets/)
 # ---------------------------------------------------------------------

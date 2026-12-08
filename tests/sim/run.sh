@@ -73,6 +73,8 @@ check "niri display scale" grep -A2 'output "eDP-1"' "$TH/.config/niri/config.kd
 check "hyprland highest refresh" grep -q 'mode = "1920x1080@144.001"' "$TH/.config/hypr/hyprland.lua"
 check "mango monitor rule" grep -q 'monitor_rule=name:^eDP-1\$,width:2560,height:1600,refresh:1000,scale:1.5' "$TH/.config/mango/config.conf"
 check "umbriel output" grep -q '^\[output.DP-2\]' "$TH/.config/umbriel/config.toml"
+check "umbriel output mode uses the real refresh rate" bash -c "grep -A1 '^\[output.DP-2\]' '$TH/.config/umbriel/config.toml' | grep -Eq '^mode = \"[0-9]+x[0-9]+(@[0-9]+\.[0-9]{3})?\"$' && ! grep -q '@1000' '$TH/.config/umbriel/config.toml'"
+check "Noctalia panels are glass, so the blur shows" python3 -c "import tomllib,sys;assert tomllib.load(open(sys.argv[1],'rb'))['shell']['panel']['transparency_mode']=='glass'" "$TH/.config/noctalia/20-bar.toml"
 check "Umbriel and its portal from [extra]" bash -c "grep '^\\[pacman\\] -Syu' '$LOGF' | grep -qw umbriel && grep '^\\[pacman\\] -Syu' '$LOGF' | grep -qw xdg-desktop-portal-umbriel && ! grep -v '^\\[pacman\\] -Qq' '$LOGF' | grep -q umbriel-git"
 check "labwc wlr-randr" grep -q 'wlr-randr --output eDP-1 --scale 1.5' "$TH/.config/labwc/autostart"
 check "theme file" grep -q 'builtin = "Tokyo-Night"' "$TH/.config/noctalia/40-theme.toml"

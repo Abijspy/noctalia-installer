@@ -184,6 +184,7 @@ Instead of Noctalia's stock bar, the installer writes [`configs/noctalia/20-bar.
 
 - **Floating:** `margin_edge = 8` and `margin_ends = 12` lift it off the screen edge, with `radius = 16` corners.
 - **Blurred:** `background_opacity = 0.7` makes it see-through, and `compositor_blur = true` blurs what's behind it on compositors that support it (niri, Hyprland, Mango, Umbriel).
+- **Glass panels:** `[shell.panel] transparency_mode = "glass"` makes the launcher, control center and other panels see-through too, so the same blur shows behind them. Noctalia's default, `"solid"`, hides the blur completely.
 - **Capsules:** `capsule = true` puts a rounded capsule behind each widget.
 - **Above fullscreen apps when you need it** (Noctalia 5.6 and newer): `layer = "auto"` keeps the bar on the Top layer and moves it up to Overlay while a panel you opened from it is showing. On older Noctalia the line stays commented out, because they'd warn about it.
 - **Widgets:**

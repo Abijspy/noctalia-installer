@@ -114,7 +114,7 @@ default_floating_size_px = { width = 800, height = 600 }
 [[layer_rule]]
 match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|window-switcher)$"
 blur = true
-blur_ignore_alpha = 0.5
+blur_ignore_alpha = 0.3   # glass panels are about 55% opaque: still blurred
 blur_optimized = false
 
 # Defining [keybinds] replaces Umbriel's built-in binds, so every bind

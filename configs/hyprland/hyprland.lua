@@ -126,7 +126,7 @@ hl.layer_rule({
   match = {
     namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
   },
-  ignore_alpha = 0.5,
+  ignore_alpha = 0.3, -- glass panels are about 55% opaque: still blurred
   blur = true,
   blur_popups = true,
 })
