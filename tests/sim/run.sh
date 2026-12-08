@@ -73,6 +73,7 @@ check "niri display scale" grep -A2 'output "eDP-1"' "$TH/.config/niri/config.kd
 check "hyprland highest refresh" grep -q 'mode = "1920x1080@144.001"' "$TH/.config/hypr/hyprland.lua"
 check "mango monitor rule" grep -q 'monitor_rule=name:^eDP-1\$,width:2560,height:1600,refresh:1000,scale:1.5' "$TH/.config/mango/config.conf"
 check "umbriel output" grep -q '^\[output.DP-2\]' "$TH/.config/umbriel/config.toml"
+check "Umbriel and its portal from [extra]" bash -c "grep '^\\[pacman\\] -Syu' '$LOGF' | grep -qw umbriel && grep '^\\[pacman\\] -Syu' '$LOGF' | grep -qw xdg-desktop-portal-umbriel && ! grep -v '^\\[pacman\\] -Qq' '$LOGF' | grep -q umbriel-git"
 check "labwc wlr-randr" grep -q 'wlr-randr --output eDP-1 --scale 1.5' "$TH/.config/labwc/autostart"
 check "theme file" grep -q 'builtin = "Tokyo-Night"' "$TH/.config/noctalia/40-theme.toml"
 check "theme templates" grep -q '"niri", "hyprland".*"gtk3", "gtk4", "qt", "kitty"' "$TH/.config/noctalia/40-theme.toml"
@@ -136,7 +137,7 @@ mkdir -p "$TH/.config/niri"; echo "// MINE" > "$TH/.config/niri/config.kdl"; cho
 run arch --yes --no-tui --compositors=niri --no-greeter --no-services
 check "installed over it" grep -q 'noctalia' "$TH/.config/niri/config.kdl"
 check "Luciole is the default file manager on Arch" grep -qE '^\[pacman\] -Syu .* luciole( |$)' "$LOGF"
-check "Luciole comes from the repositories, not the AUR" bash -c "! grep -q luciole-git '$LOGF'"
+check "Luciole comes from the repositories, not the AUR" bash -c "! grep -v '^\[pacman\] -Qq' '$LOGF' | grep -q luciole-git"
 check "Noctalia's owl is the profile picture" cmp -s "$TH/.face" "$REPO/configs/avatar/noctalia.png"
 check "Mod+E opens Luciole" grep -q 'spawn "luciole"' "$TH/.config/niri/config.kdl"
 check "Luciole is the file picker on niri" grep -q '^org.freedesktop.impl.portal.FileChooser=luciole;gnome;gtk;' "$TH/.config/xdg-desktop-portal/niri-portals.conf"
@@ -193,12 +194,20 @@ run arch --uninstall --yes
 
 echo "== A failing AUR helper build doesn't stop the install"
 reset
-STUB_FAIL_MAKEPKG=1 run arch --yes --no-tui --compositors=niri,umbriel --aur-helper=yay --no-greeter --no-services
+STUB_FAIL_MAKEPKG=1 run arch --yes --no-tui --compositors=niri,scroll,umbriel --aur-helper=yay --no-greeter --no-services
 check "carries on to the end" grep -q 'Done\|ready' <<< "$OUT"
 check "tried yay, then yay-bin" bash -c "grep -qF 'aur.archlinux.org/yay.git' '$LOGF' && grep -qF 'aur.archlinux.org/yay-bin.git' '$LOGF'"
 check "warns about the AUR" grep -q "Couldn't build yay" <<< "$OUT"
 check "still writes the Umbriel config" test -s "$TH/.config/umbriel/config.toml"
 check "temporary sudo rule removed" test ! -e /etc/sudoers.d/99-noctalia-installer-tmp
+run arch --uninstall --yes
+
+echo "== An umbriel-git you already have stays"
+reset
+STUB_HAVE_PKGS="umbriel-git xdg-desktop-portal-umbriel-git" run arch --yes --no-tui --compositors=umbriel --no-greeter --no-services
+check "finishes" grep -q 'Done\|ready' <<< "$OUT"
+check "keeps umbriel-git" grep -q 'Keeping umbriel-git (installed)' <<< "$OUT"
+check "doesn't ask pacman for umbriel" bash -c "! grep -E '\[pacman\] -Syu.* (umbriel|xdg-desktop-portal-umbriel)( |$)' '$LOGF'"
 run arch --uninstall --yes
 
 echo "== DT's wallpapers (optional download)"

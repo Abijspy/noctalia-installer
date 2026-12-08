@@ -197,7 +197,7 @@ COMP_TABLE=(
     "scroll|Scroll|xdg-desktop-portal-wlr xorg-xwayland|sway-scroll|scroll|Sway with a scrolling layout"
     "mango|Mango|mangowm xdg-desktop-portal-wlr xorg-xwayland||mango|dwl-based tiling with tags"
     "labwc|Labwc|labwc xdg-desktop-portal-wlr xorg-xwayland||labwc|stacking · Openbox-like"
-    "umbriel|Umbriel||umbriel-git|umbriel|Noctalia's own compositor"
+    "umbriel|Umbriel|umbriel xdg-desktop-portal-umbriel||umbriel|Noctalia's own compositor"
     "kde|KDE Plasma|plasma-desktop xdg-desktop-portal-kde||startplasma-wayland|full desktop · fewer Noctalia features"
 )
 comp_field() {  # comp_field ID FIELD_NUMBER
@@ -512,6 +512,11 @@ comp_repo_pkgs() {
         *)                           echo "" ;;   # scroll, mango: not packaged outside Arch
     esac
 }
+# The command that starts a compositor from a TTY. Umbriel 1.0 ships
+# start-umbriel, which runs it as a proper systemd/dinit session.
+comp_cmd() {
+    if [[ $1 == umbriel ]] && command -v start-umbriel >/dev/null; then echo start-umbriel; else comp_field "$1" 5; fi
+}
 comp_aur_pkgs() { [[ $FAMILY == arch ]] && comp_field "$1" 4; true; }
 
 # Packages that come from a repository the installer adds, so they can't
@@ -561,7 +566,15 @@ pkg_ok() { from_added_repo "$1" || pm_has "$1"; }
 
 pm_install() {  # pm_install PKG...
     case $FAMILY in
-        arch)     as_root pacman -Syu --needed --noconfirm "$@" ;;
+        arch)
+            # A -git build you already have (e.g. umbriel-git from before Umbriel
+            # reached [extra]) stays: swapping it would need a conflict prompt.
+            local p keep=()
+            for p; do
+                if pacman -Qq "$p-git" &>/dev/null; then echo "==> Keeping $p-git (installed) instead of $p"; else keep+=("$p"); fi
+            done
+            [[ ${#keep[@]} -gt 0 ]] || return 0
+            as_root pacman -Syu --needed --noconfirm "${keep[@]}" ;;
         fedora)   as_root dnf install -y "$@" ;;
         opensuse) as_root zypper -n --gpg-auto-import-keys install --auto-agree-with-licenses "$@" ;;
         debian)   as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;
@@ -3230,7 +3243,7 @@ scr_failed() {
 scr_done() {
     local login
     local first_name first_cmd
-    first_name="$(comp_field "${COMPS[0]}" 2)"; first_cmd="$(comp_field "${COMPS[0]}" 5)"
+    first_name="$(comp_field "${COMPS[0]}" 2)"; first_cmd="$(comp_cmd "${COMPS[0]}")"
     if [[ $CONFIGS_ONLY -eq 1 ]]; then login="Configs written. Install Noctalia and ${P}${first_name}${R}${X}, then run ${P}${first_cmd}${R}"
     elif [[ $GREETER_ENABLED -eq 1 ]]; then login="Reboot, pick ${P}${first_name}${R}${X} (or another session) in Noctalia Greeter"
     elif [[ -n $CURRENT_DM ]]; then login="Log out and pick ${P}${first_name}${R}${X} in ${CURRENT_DM}"
@@ -3326,6 +3339,6 @@ ok "All done."
 echo "Compositors: $(comp_names)"
 if [[ $GREETER_ENABLED -eq 1 ]]; then echo "Reboot: Noctalia Greeter appears. Pick a session and log in as $TARGET_USER."
 elif [[ -n $CURRENT_DM ]]; then echo "Log out and pick $(comp_field "${COMPS[0]}" 2) in $CURRENT_DM."
-else echo "Log in on a TTY as $TARGET_USER and run: $(comp_field "${COMPS[0]}" 5)"; fi
+else echo "Log in on a TTY as $TARGET_USER and run: $(comp_cmd "${COMPS[0]}")"; fi
 [[ -s $WARN_FILE ]] && { echo; echo "Notes:"; sed 's/^/  • /' "$WARN_FILE"; }
 echo "Log: $LOG"

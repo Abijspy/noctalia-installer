@@ -69,7 +69,7 @@ On other distributions, compositors your distribution doesn't package are greyed
 3. **Desktop:** choose one or more compositors. Press Enter to take the highlighted one, or tick several with Space first. Each one gets its own config, and with Noctalia Greeter you pick between them at login.
 4. **Extras:** Noctalia Greeter, the [bar preset](#noctalia-bar-preset), [wallpapers](#wallpapers) (then pick the default one), overview type-to-launch, Noctalia's polkit agent, file manager and browser, the lid-close lock (laptops only, and only with niri, Sway or Scroll), [desktop services](#desktop-services-and-nvidia) and, when an NVIDIA driver is loaded, the [NVIDIA tweaks](#desktop-services-and-nvidia). Then the **AUR helper**:
    - keep yay or paru if one is already installed, install **paru** or **yay**, or skip it;
-   - Scroll and Umbriel are only in the AUR, so they need a helper.
+   - Scroll is only in the AUR, so it needs a helper.
 
    Then the **colour theme** (see [Themes and app looks](#themes-and-app-looks)) and the **finishing touches**: dark app theme, blur behind apps, fonts, standard folders, profile picture, DT's wallpaper collection and Flathub.
 5. **Apps:**
@@ -110,7 +110,7 @@ The installer reads `/etc/os-release`, adds Noctalia's repository the way [Nocta
   - A missing optional package (a font, a portal) is skipped and listed at the end.
   - If Noctalia or a chosen compositor can't be found, the installer stops before installing anything.
 - **Configs only:** on NixOS, Guix, other distributions, and releases Noctalia doesn't package for (e.g. Debian 12, Fedora 43, Alpine stable), the installer writes the compositor and Noctalia configs and tells you what to install yourself.
-- **Only on Arch:** the AUR (Scroll, `umbriel-git`, yay/paru) and the `pacman -Syu` system upgrade.
+- **Only on Arch:** the AUR (Scroll, yay/paru) and the `pacman -Syu` system upgrade.
 - **Greeter and lid lock:** these need systemd. The greeter is offered only where it's packaged.
 - **Run as root on doas-only systems:** when there's no sudo (common on Alpine and Chimera), run the installer as root, e.g. `doas ./install.sh`.
 
@@ -124,7 +124,7 @@ The installer reads `/etc/os-release`, adds Noctalia's repository the way [Nocta
 | Scroll | `sway-scroll` (AUR) | `~/.config/scroll/config` | `scroll` |
 | Mango | `mangowm` | `~/.config/mango/config.conf` | `mango` |
 | Labwc | `labwc` | `~/.config/labwc/rc.xml`, `autostart`, `environment` | `labwc` |
-| Umbriel | `umbriel-git` (AUR) | `~/.config/umbriel/config.toml` | `umbriel` |
+| Umbriel | `umbriel xdg-desktop-portal-umbriel` | `~/.config/umbriel/config.toml` | `start-umbriel` |
 | KDE Plasma | `plasma-desktop` | `~/.config/autostart/noctalia.desktop` | `startplasma-wayland` |
 
 Every config starts Noctalia, includes the Noctalia settings from its [compositor page](https://docs.noctalia.dev/noctalia/compositor-settings/niri/), and shares the same main keys where the compositor allows it:
@@ -282,7 +282,7 @@ The browser screen shows which source will be used, and Mod+B launches whatever 
   git clone https://aur.archlinux.org/yay.git    # or paru.git
   cd yay && makepkg -si
   ```
-  `makepkg -s` pulls in the build tools (Go for yay, Rust for paru). AUR packages (Scroll, Umbriel, AUR browsers) are then installed through the helper, also as your user.
+  `makepkg -s` pulls in the build tools (Go for yay, Rust for paru). AUR packages (Scroll, AUR browsers) are then installed through the helper, also as your user.
   - If building yay or paru fails, the installer tries the prebuilt `yay-bin` or `paru-bin`. If that fails too, AUR packages are skipped with a warning and the rest of the install (configs included) still finishes; an AUR browser then comes from Flathub when you turned that on.
 - **One password prompt:** you type your password once at the start. Because makepkg, yay and paru call `sudo` themselves, and nothing can answer a prompt behind the installer screen, the installer adds a temporary rule, `/etc/sudoers.d/99-noctalia-installer-tmp`, that lets your user (or the target user, when run as root) use `sudo` without a password. It's checked with `visudo` first and removed when the installer finishes, exits or is interrupted; a rule left by a killed run is removed at the next start.
 - A config for each compositor you picked (see the table above). Any existing file is backed up first.
