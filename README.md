@@ -191,7 +191,7 @@ Instead of Noctalia's stock bar, the installer writes [`configs/noctalia/20-bar.
 
   | Start | Center | End |
   |---|---|---|
-  | launcher, workspaces, active window | clock (`Thu 12 Nov  16:41`, full date on hover) | media, tray, privacy, notifications, network, bluetooth, volume, brightness, battery (with %), control center, session |
+  | launcher, workspaces, active window, media | clock (`Thu 12 Nov  16:41`, full date on hover) | tray, privacy, notifications, network, bluetooth, volume, brightness, battery (with %), control center, session |
 
 The installer checks the result with `noctalia config validate`. Change anything you like in the file. Settings you change in Noctalia's Settings window are saved to `~/.local/state/noctalia/settings.toml`, which loads after this file and wins for the same setting.
 

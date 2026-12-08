@@ -39,9 +39,10 @@ transparency_mode = "glass"
 # ---------------------------------------------------------------------
 # Widgets  (ids: https://docs.noctalia.dev/noctalia/bar/widgets/)
 # ---------------------------------------------------------------------
-start  = ["launcher", "workspaces", "active_window"]
+# Media sits on the left: on the right, the long status row pushed it into the clock.
+start  = ["launcher", "workspaces", "active_window", "media"]
 center = ["clock"]
-end    = ["media", "tray", "privacy", "notifications", "network", "bluetooth",
+end    = ["tray", "privacy", "notifications", "network", "bluetooth",
           "volume", "brightness", "battery", "control-center", "session"]
 
 [widget.clock]
