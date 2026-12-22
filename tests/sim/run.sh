@@ -14,7 +14,7 @@ BIN="$(mktemp -d)"; LOGF="$(mktemp)"; chmod 777 "$BIN"; chmod 666 "$LOGF"
 install -m 755 "$HERE/stub" "$BIN/stub"
 for t in pacman dnf zypper apt-get apt-cache dpkg xbps-install xbps-query apk emerge emaint eselect portageq eopkg \
          flatpak curl wget git makepkg systemctl systemd-tmpfiles niri sway scroll mango noctalia \
-         noctalia-greeter noctalia-greeter-session noctalia-greeter-apply-appearance dbus-run-session gsettings xdg-user-dirs-update; do
+         noctalia-greeter noctalia-greeter-session noctalia-greeter-apply-appearance dbus-run-session gsettings xdg-user-dirs-update fc-cache; do
     ln -sf "$BIN/stub" "$BIN/$t"
 done
 export STUB_BIN="$BIN" STUB_LOG="$LOGF" STUB_REPO="$HERE/repo.txt"
@@ -69,7 +69,7 @@ check "temporary sudo rule removed" test ! -e /etc/sudoers.d/99-noctalia-install
 check "keyboard variant applied" grep -q 'kb_variant = "nodeadkeys,"' "$TH/.config/hypr/hyprland.lua"
 check "keyboard options applied" grep -q 'xkb_options "grp:ctrl_shift_toggle,caps:escape"' "$TH/.config/sway/config"
 check "labwc keyboard options" grep -qx 'XKB_DEFAULT_OPTIONS=grp:ctrl_shift_toggle,caps:escape' "$TH/.config/labwc/environment"
-check "niri display scale" grep -A2 'output "eDP-1"' "$TH/.config/niri/config.kdl" | grep -q 'scale 1.5'
+check "niri display scale" bash -c "grep -A2 'output \"eDP-1\"' '$TH/.config/niri/config.kdl' | grep 'scale 1.5' >/dev/null"
 check "hyprland highest refresh" grep -q 'mode = "1920x1080@144.001"' "$TH/.config/hypr/hyprland.lua"
 check "mango monitor rule" grep -q 'monitor_rule=name:^eDP-1\$,width:2560,height:1600,refresh:1000,scale:1.5' "$TH/.config/mango/config.conf"
 check "umbriel output" grep -q '^\[output.DP-2\]' "$TH/.config/umbriel/config.toml"
@@ -210,6 +210,14 @@ STUB_HAVE_PKGS="umbriel-git xdg-desktop-portal-umbriel-git" run arch --yes --no-
 check "finishes" grep -q 'Done\|ready' <<< "$OUT"
 check "keeps umbriel-git" grep -q 'Keeping umbriel-git (installed)' <<< "$OUT"
 check "doesn't ask pacman for umbriel" bash -c "! grep -E '\[pacman\] -Syu.* (umbriel|xdg-desktop-portal-umbriel)( |$)' '$LOGF'"
+run arch --uninstall --yes
+
+echo "== Install steps run with no terminal (the TUI's way), so nothing can wait for Enter"
+reset
+rm -f /tmp/sim-tty-probe
+script -qec "env NOCTALIA_TEST_DETACH=1 STUB_TTY_PROBE=/tmp/sim-tty-probe NOCTALIA_OS_RELEASE=$HERE/os/arch NOCTALIA_TEST_DRM=/nonexistent PATH=$BIN:$PATH $REPO/install.sh --yes --no-tui --compositors=niri --user=tester --no-greeter --no-services" /dev/null > /tmp/sim-detach.out 2>&1 || true
+check "finishes" grep -q 'All done' /tmp/sim-detach.out
+check "fonts step ran without a terminal" grep -qx 'not a tty' /tmp/sim-tty-probe
 run arch --uninstall --yes
 
 echo "== DT's wallpapers (optional download)"

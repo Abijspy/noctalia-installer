@@ -1151,9 +1151,8 @@ init_ui() {
         warn "Terminal is ${COLS}x${ROWS}; the installer UI needs at least 76x22 — using plain prompts."
         return 0
     fi
-    (( COLS > 100 )) && COLS=100
     # Make sure bash handles the UI's UTF-8 characters.
-    if locale -a 2>/dev/null | grep -qi '^c\.utf-\?8$'; then export LC_ALL=C.UTF-8; fi
+    if grep -qi '^c\.utf-\?8$' < <(locale -a 2>/dev/null); then export LC_ALL=C.UTF-8; fi
     UI=tui
     setup_theme
     [[ $IS_CONSOLE -eq 1 ]] && BKSP_KEY="bksp"
@@ -1957,7 +1956,7 @@ apply_look() {
     local data="$TARGET_HOME/.local/share"
     mk_user_dir "$TARGET_HOME/.local" "$data"
     if [[ $FONTS -eq 1 ]]; then
-        if ! fc-list 2>/dev/null | grep -qi "JetBrainsMono Nerd"; then
+        if ! grep -qi "JetBrainsMono Nerd" < <(fc-list 2>/dev/null); then
             local fdir="$data/fonts/JetBrainsMonoNerd"
             mk_user_dir "$data/fonts"
             if fetch_into "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz" "$fdir"; then
@@ -1991,7 +1990,7 @@ XML
         fi
         local icons=Papirus-Dark font="Inter 11"
         [[ -d /usr/share/icons/Papirus-Dark ]] || icons=Adwaita
-        fc-list 2>/dev/null | grep -qi '\bInter\b' || font="Sans 11"
+        grep -qi '\bInter\b' < <(fc-list 2>/dev/null) || font="Sans 11"
         user_gsettings color-scheme "'prefer-dark'"
         user_gsettings icon-theme "'$icons'"
         user_gsettings cursor-theme "'Adwaita'"
@@ -2037,7 +2036,7 @@ XML
 
 setup_flathub() {
     command -v flatpak >/dev/null || { warn "Flatpak isn't available here; skipped Flathub."; return 0; }
-    if flatpak remotes --system 2>/dev/null | grep -q '^flathub'; then ok "Flathub is already set up"; return 0; fi
+    if grep -q '^flathub' < <(flatpak remotes --system 2>/dev/null); then ok "Flathub is already set up"; return 0; fi
     if as_root flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; then
         rec flathub added; ok "Flathub added: install apps with flatpak install flathub <app>"
     else warn "Couldn't add Flathub"; fi
@@ -2545,7 +2544,7 @@ place_user_file() {  # place_user_file SRC DEST — back up, then install for th
 }
 
 # SwayFX installs itself as "sway"; its version string names it.
-is_swayfx() { command -v sway >/dev/null 2>&1 && sway --version 2>/dev/null | grep -qi swayfx; }
+is_swayfx() { command -v sway >/dev/null 2>&1 && grep -qi swayfx < <(sway --version 2>/dev/null); }
 
 # Mango 0.18 renamed its options to snake_case (window_rule, is_floating,
 # gap_inner_horizontal, ...). Our config uses the new names; older Mango
@@ -2898,6 +2897,29 @@ aur_install() {  # aur_install PKG...
     esac
     as_user "$AUR_HELPER" "${flags[@]}" "$@" </dev/null   # nothing may wait for input behind the UI
 }
+
+# The install steps as a standalone script, so the TUI can run them in a
+# session of their own (setsid): with no terminal at all, nothing behind the
+# UI can stop and wait for a key (a password or "press Enter" prompt fails
+# at once instead), and nothing in it can draw over the UI.
+steps_script() {
+    local v d f
+    printf 'set -u -o pipefail\n'
+    shopt -p
+    for v in $(compgen -v); do
+        case $v in
+            BASH*|EUID|UID|PPID|SHELLOPTS|GROUPS|FUNCNAME|DIRSTACK|PIPESTATUS|RANDOM|SRANDOM|SECONDS|LINENO|HISTCMD|EPOCH*|COLUMNS|LINES|OPTIND|OPTARG|OPTERR|_|SHLVL|IFS|PWD|OLDPWD|PS[0-4]|v|d|f) continue ;;
+        esac
+        d="$(declare -p "$v" 2>/dev/null)" || continue
+        f=${d#declare -}; f=${f%% *}
+        [[ $f == *r* ]] && continue    # readonly
+        printf '%s\n' "$d"
+    done
+    declare -f
+    printf 'run_steps\n'
+}
+# Can the steps use sudo without a terminal? (the temporary rule is in place)
+detached_sudo_ok() { [[ $IS_ROOT -eq 1 || $CONFIGS_ONLY -eq 1 ]] || setsid -w sudo -n true </dev/null >/dev/null 2>&1; }
 
 run_steps() {
     set -e
@@ -3313,7 +3335,13 @@ if [[ $UI == tui ]]; then
     [[ $IS_ROOT -eq 0 && $CONFIGS_ONLY -eq 0 ]] && SUDO=(sudo -n)   # sudo must never prompt behind the UI
     trap '' INT                              # don't abort halfway through pacman
     set +e
-    ( run_steps ) >>"$LOG" 2>&1 &
+    [[ $IS_ROOT -eq 0 && $CONFIGS_ONLY -eq 0 ]] && sudo_rule_open "$(id -un)"
+    if command -v setsid >/dev/null && detached_sudo_ok; then
+        steps_script > "$TMP_DIR/steps.sh"
+        setsid -w bash "$TMP_DIR/steps.sh" </dev/null >>"$LOG" 2>&1 &
+    else
+        ( run_steps ) </dev/null >>"$LOG" 2>&1 &
+    fi
     INSTALL_PID=$!
     render_install "$INSTALL_PID"
     wait "$INSTALL_PID"; rc=$?
@@ -3324,6 +3352,12 @@ if [[ $UI == tui ]]; then
         ui_restore; UI=plain
         die "Installation failed. Full log: $LOG"
     fi
+elif [[ ${NOCTALIA_TEST_DETACH:-0} -eq 1 ]]; then
+    set +e
+    steps_script > "$TMP_DIR/steps.sh"
+    setsid -w bash "$TMP_DIR/steps.sh" </dev/null; rc=$?
+    set -e
+    [[ $rc -eq 0 ]] || die "Installation failed. Full log: $LOG"
 else
     run_steps
 fi

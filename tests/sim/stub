@@ -46,6 +46,7 @@ case $n in
                     [[ -f /var/lib/noctalia-greeter/sync.toml ]] || printf '# sync state\n[session]\nlast = "niri"\n' > /var/lib/noctalia-greeter/sync.toml
                 fi ;;
     noctalia-greeter) [[ -n ${STUB_NO_PWLESS:-} ]] && exit 1 ;;
+    fc-cache)   [[ -n ${STUB_TTY_PROBE:-} ]] && { tty > "$STUB_TTY_PROBE" 2>&1 || true; } ;;
     xdg-user-dirs-update) exit 1 ;;   # fails, like on CI runners: the install must carry on
 esac
 exit 0
