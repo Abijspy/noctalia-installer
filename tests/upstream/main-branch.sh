@@ -162,6 +162,19 @@ for opts in "--file-manager=thunar --layout=us,de --variant=intl, --switch-key=c
 done
 
 say "Validate with $COMP main"
+# First make sure the check catches a mistake at all: a copy of the
+# template with one invalid setting must fail.
+BROKEN="$(mktemp -d)/$(basename "${TEMPLATE[0]}")"; cp -a "$REPO/$(dirname "${TEMPLATE[0]}")/." "$(dirname "$BROKEN")/"
+case $COMP in
+    niri)          echo 'no-such-option-xyz' >> "$BROKEN" ;;
+    sway|scroll)   echo 'no_such_command_xyz' >> "$BROKEN" ;;
+    mango)         echo 'no_such_option_xyz=1' >> "$BROKEN" ;;
+    labwc)         sed -i '0,/<keyboard>/s//<keyboard><keybind key="W-NoSuchKeyXyz"><action name="Close"\/><\/keybind>/' "$BROKEN" ;;
+    umbriel)       printf '\n[no_such_section_xyz]\nkey = 1\n' >> "$BROKEN" ;;
+    hyprland)      echo 'this is not lua' >> "$BROKEN" ;;
+esac
+if validate "$BROKEN" >/dev/null 2>&1; then echo "  FAIL the $COMP check accepted a broken config"; exit 1; fi
+echo "  ok   a broken config is caught"
 fail=0
 check() { if validate "$1"; then echo "  ok   $2"; else echo "  FAIL $2"; fail=1; fi; }
 for f in "${TEMPLATE[@]}"; do check "$REPO/$f" "$f"; done
