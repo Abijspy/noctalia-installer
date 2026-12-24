@@ -95,7 +95,7 @@ EOF
         # while reading rc.xml (config, action and keybind parsing).
         validate() {
             local log; log="$(mktemp)"
-            headless timeout 30 labwc -V -C "$(dirname "$1")" -s 'sleep 2; kill "$LABWC_PID"' >"$log" 2>&1 || true
+            headless timeout 8 labwc -V -C "$(dirname "$1")" >"$log" 2>&1 || true
             grep -q 'read config file .*rc\.xml' "$log" || { cat "$log"; echo "labwc didn't read rc.xml"; return 1; }
             if grep -E '\[ERROR\] \[(src/config/|src/action)' "$log"; then return 1; fi
         }
@@ -113,7 +113,7 @@ EOF
     hyprland)
         pkgs "${WLROOTS_DEPS[@]}" pugixml tomlplusplus libzip librsvg cairo pango re2 muparser libjxl libwebp \
              libjpeg-turbo libpng file glaze lua iniparser sdbus-cpp libinput libxcursor xcb-util-image \
-             xcb-util-renderutil
+             xcb-util-renderutil libcanberra libei util-linux-libs glib2
         # Hyprland's main branch needs its own libraries' main branches
         clone https://github.com/hyprwm/hyprwayland-scanner.git "$WORK/hyprwayland-scanner"
         cmake_install "$WORK/hyprwayland-scanner"
