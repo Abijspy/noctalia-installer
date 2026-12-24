@@ -76,9 +76,13 @@ EOF
         TEMPLATE=("configs/$COMP/config"); INSTALLED=("$COMP/config") ;;
     mango)
         pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 pcre2 cjson pango cairo
-        clone https://github.com/wlrfx/scenefx.git "$WORK/scenefx"
-        meson_install "$WORK/scenefx" -Dexamples=false
         clone https://github.com/mangowm/mango.git "$WORK/mango"
+        # The scenefx commit Mango's main branch is built against (its flake.lock)
+        rev="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nodes"]["scenefx"]["locked"]["rev"])' "$WORK/mango/flake.lock")"
+        git init -q "$WORK/scenefx" && git -C "$WORK/scenefx" fetch -q --depth 1 https://github.com/wlrfx/scenefx.git "$rev" \
+            && git -C "$WORK/scenefx" checkout -q FETCH_HEAD
+        echo "    scenefx: ${rev:0:7} (pinned by Mango)"
+        meson_install "$WORK/scenefx" -Dexamples=false
         meson_install "$WORK/mango"
         validate() { mango -p -c "$1"; }
         TEMPLATE=(configs/mango/config.conf); INSTALLED=(mango/config.conf) ;;
@@ -99,7 +103,7 @@ EOF
     umbriel)
         pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 tomlplusplus nlohmann-json cairo pango libpng libei jemalloc xcb-util-wm
         clone https://github.com/noctalia-dev/umbriel.git "$WORK/umbriel"
-        meson_install "$WORK/umbriel" -Dtests=false
+        meson_install "$WORK/umbriel" -Dtests=disabled
         validate() {
             local out; out="$(umbriel config validate -c "$1" 2>&1)" || { echo "$out"; return 1; }
             # Warnings (unknown keys, deprecated options) count as failures too
@@ -118,7 +122,8 @@ EOF
             cmake_install "$WORK/$lib" -DBUILD_TESTING=OFF
         done
         clone https://github.com/hyprwm/hyprland-protocols.git "$WORK/hyprland-protocols"
-        meson_install "$WORK/hyprland-protocols"
+        if [[ -f $WORK/hyprland-protocols/CMakeLists.txt ]]; then cmake_install "$WORK/hyprland-protocols"
+        else meson_install "$WORK/hyprland-protocols"; fi
         for lib in hyprtoolkit hyprtoolkit-lua; do
             clone "https://github.com/hyprwm/$lib.git" "$WORK/$lib"
             cmake_install "$WORK/$lib" -DBUILD_TESTING=OFF
