@@ -97,7 +97,7 @@ EOF
             local log; log="$(mktemp)"
             headless timeout 8 labwc -V -C "$(dirname "$1")" >"$log" 2>&1 || true
             grep -q 'read config file .*rc\.xml' "$log" || { cat "$log"; echo "labwc didn't read rc.xml"; return 1; }
-            if grep -E '\[ERROR\] \[(src/config/|src/action)' "$log"; then return 1; fi
+            if grep -E '\[ERROR\] \[(\.\./)?src/(config/|action)' "$log"; then return 1; fi
         }
         TEMPLATE=(configs/labwc/rc.xml); INSTALLED=(labwc/rc.xml) ;;
     umbriel)
