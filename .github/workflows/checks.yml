@@ -22,7 +22,7 @@ jobs:
       - name: Bash syntax and shellcheck
         run: |
           bash -n install.sh
-          shellcheck -S warning install.sh tests/sim/run.sh tests/sim/stub tests/niri-next.sh tools/release.sh
+          shellcheck -S warning install.sh tests/sim/run.sh tests/sim/stub tests/upstream/main-branch.sh tools/release.sh
 
       - name: Install Python checkers
         run: pip install lupa ckdl
@@ -42,17 +42,6 @@ jobs:
       - uses: actions/checkout@v5
       - name: Run install.sh end to end against stubbed package managers
         run: sudo tests/sim/run.sh
-
-  niri-next:
-    name: niri configs vs. niri main (next release)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Libraries for niri's config parser
-        run: sudo apt-get update -q && sudo apt-get install -y -q libinput-dev libxkbcommon-dev
-      - name: Validate against niri's main branch
-        run: |
-          sudo env "PATH=$PATH" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" tests/niri-next.sh /tmp/niri-main
 
   arch:
     name: Validate with the real tools (Arch)

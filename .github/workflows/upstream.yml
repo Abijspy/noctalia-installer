@@ -1,0 +1,35 @@
+name: Upstream main branches
+
+# Builds each compositor from its unreleased main branch and validates our
+# configs with it, so a change in an upcoming release shows up here first.
+on:
+  push:
+    paths:
+      - "configs/**"
+      - "install.sh"
+      - "tests/upstream/**"
+      - "tests/sim/**"
+      - ".github/workflows/upstream.yml"
+  schedule:
+    - cron: "41 4 * * 1"   # weekly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ${{ matrix.compositor }} main
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        compositor: [niri, hyprland, sway, scroll, mango, labwc, umbriel]
+    steps:
+      - name: Git (for checkout)
+        run: pacman -Syu --noconfirm --needed git
+      - uses: actions/checkout@v5
+      - name: Build ${{ matrix.compositor }} from main and validate the configs
+        run: tests/upstream/main-branch.sh ${{ matrix.compositor }}

@@ -31,7 +31,7 @@ sudo tests/sim/run.sh                                 # throwaway machine or VM 
 
 `tests/sim/run.sh` runs `install.sh` end to end against stubbed package managers and fake `os-release` files for every supported distribution. It runs the install, the uninstall, a dry run and a reinstall over an existing config. It needs root because it creates test users and edits `/etc/greetd`, so run it in a VM or container, not on your desktop.
 
-`tests/niri-next.sh` builds niri's config parser from niri's unreleased main branch and validates the template and a few installed niri configs with it, so a change in the next niri release shows up before it ships. CI runs it on every push and weekly. It needs `cargo`, libinput and libxkbcommon, and root (it writes a test user's config).
+`tests/upstream/main-branch.sh COMPOSITOR` builds niri, Hyprland, Sway, Scroll, Mango, Labwc or Umbriel from its unreleased main branch, with the libraries that main branch needs (wlroots, scenefx, Hyprland's own). It then validates the template and the configs the installer writes with that build. A change in a compositor's next release shows up there before it ships. It runs as root in an Arch Linux container. CI (`upstream.yml`) runs every compositor on each push that touches the configs or the installer, and weekly. KDE Plasma isn't covered: the installer only adds a few KWin settings there, and Plasma has no config checker.
 
 GitHub Actions runs all of this on every push and pull request, plus `niri validate` and `sway -C` with the real tools in an Arch container, and again weekly to catch upstream compositor changes.
 
