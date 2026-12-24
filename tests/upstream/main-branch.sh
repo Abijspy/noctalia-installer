@@ -19,17 +19,21 @@ clone() {  # clone URL DIR: shallow clone of the default branch, once
     [[ -d $2/.git ]] || git clone -q --depth 1 --recurse-submodules --shallow-submodules "$1" "$2"
     echo "    $(basename "$2"): $(git -C "$2" log -1 --format='%h %cd' --date=short)"
 }
+quiet() {  # quiet CMD…: run it, showing its output only if it fails
+    local log; log="$(mktemp)"
+    if ! "$@" >"$log" 2>&1; then tail -n 80 "$log"; echo "Failed: $*"; return 1; fi
+}
 meson_install() {  # meson_install DIR [meson options…]: build and install to /usr
     local d=$1; shift
-    meson setup "$d/build" "$d" --prefix=/usr --buildtype=release -Dwerror=false "$@" >/dev/null
-    ninja -C "$d/build" >/dev/null
-    ninja -C "$d/build" install >/dev/null
+    quiet meson setup "$d/build" "$d" --prefix=/usr --buildtype=release -Dwerror=false "$@"
+    quiet ninja -C "$d/build"
+    quiet ninja -C "$d/build" install
 }
 cmake_install() {  # cmake_install DIR [cmake options…]
     local d=$1; shift
-    cmake -S "$d" -B "$d/build" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release "$@" >/dev/null
-    cmake --build "$d/build" >/dev/null
-    cmake --install "$d/build" >/dev/null
+    quiet cmake -S "$d" -B "$d/build" -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release "$@"
+    quiet cmake --build "$d/build"
+    quiet cmake --install "$d/build"
 }
 # Compositors start a backend even just to read their config: the headless
 # one needs no seat or GPU.
@@ -61,14 +65,17 @@ EOF
         pkgs "${WLROOTS_DEPS[@]}" json-c pcre2 pango cairo gdk-pixbuf2 libevdev lua scdoc
         if [[ $COMP == sway ]]; then clone https://github.com/swaywm/sway.git "$WORK/sway"
         else clone https://github.com/dawsers/scroll.git "$WORK/scroll"; fi
-        # Their main branches track wlroots' main branch: build it as a subproject
-        mkdir -p "$WORK/$COMP/subprojects"
-        clone https://gitlab.freedesktop.org/wlroots/wlroots.git "$WORK/$COMP/subprojects/wlroots"
+        # Sway's main branch tracks wlroots' main branch: build it as a subproject
+        # (Scroll ships its own wlroots there already)
+        if [[ ! -e $WORK/$COMP/subprojects/wlroots/meson.build ]]; then
+            mkdir -p "$WORK/$COMP/subprojects"
+            clone https://gitlab.freedesktop.org/wlroots/wlroots.git "$WORK/$COMP/subprojects/wlroots"
+        fi
         meson_install "$WORK/$COMP" -Dman-pages=disabled -Dwlroots:examples=false
         validate() { headless "$COMP" -C -c "$1"; }
         TEMPLATE=("configs/$COMP/config"); INSTALLED=("$COMP/config") ;;
     mango)
-        pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 pcre2 libcjson pango cairo
+        pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 pcre2 cjson pango cairo
         clone https://github.com/wlrfx/scenefx.git "$WORK/scenefx"
         meson_install "$WORK/scenefx" -Dexamples=false
         clone https://github.com/mangowm/mango.git "$WORK/mango"
@@ -76,7 +83,7 @@ EOF
         validate() { mango -p -c "$1"; }
         TEMPLATE=(configs/mango/config.conf); INSTALLED=(mango/config.conf) ;;
     labwc)
-        pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 libxml2 glib2 pango cairo librsvg libpng libsfdo xcb-util-wm
+        pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 libxml2 glib2 pango cairo librsvg libpng libsfdo xcb-util-wm ttf-dejavu
         clone https://github.com/labwc/labwc.git "$WORK/labwc"
         meson_install "$WORK/labwc" -Dman-pages=disabled
         # Labwc has no "check the config" mode: start it headless with the
@@ -90,7 +97,7 @@ EOF
         }
         TEMPLATE=(configs/labwc/rc.xml); INSTALLED=(labwc/rc.xml) ;;
     umbriel)
-        pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 tomlplusplus nlohmann-json cairo pango libpng libeis jemalloc xcb-util-wm
+        pkgs "${WLROOTS_DEPS[@]}" wlroots0.20 tomlplusplus nlohmann-json cairo pango libpng libei jemalloc xcb-util-wm
         clone https://github.com/noctalia-dev/umbriel.git "$WORK/umbriel"
         meson_install "$WORK/umbriel" -Dtests=false
         validate() {
